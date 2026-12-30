@@ -30,8 +30,8 @@ for platform in linux/amd64 linux/arm64 darwin/arm64; do
     -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/wepwawet
 done | sort -u | while read -r module version dir; do
   printf '\n==== %s %s\n\n' "$module" "$version"
-  find "$dir" -maxdepth 1 -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \) |
-    sort | grep . | xargs cat
+  find "$dir" -type f \( -iname 'licen[sc]e*' -o -iname 'copying*' -o -iname 'notice*' \) |
+    sort | tr '\n' '\0' | xargs -0 cat
 done > "$out/THIRD_PARTY_NOTICES.txt"
 { printf '\n==== Go %s\n\n' "$toolchain"; cat "$(go env GOROOT)/LICENSE"; } >> "$out/THIRD_PARTY_NOTICES.txt"
 

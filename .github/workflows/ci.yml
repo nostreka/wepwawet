@@ -105,4 +105,9 @@ jobs:
         run: |
           printf 'url = "%s&access-token=%s&source-build-number=%s&source-commit=%s"\n' \
             "$URL" "$TOKEN" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" |
-            curl --fail --silent --show-error --output /dev/null --request POST --config -
+            curl --fail --silent --output /dev/null --request POST --config - || {
+              code=$?
+              # The messages of curl name the host.
+              echo "Promotion request failed: curl exit $code"
+              exit 1
+            }
