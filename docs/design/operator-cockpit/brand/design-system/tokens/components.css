@@ -1,0 +1,51 @@
+/* ============================================================================
+   NOSTREKA · COMPONENT TOKENS
+   The narrowest layer: values components reference directly. These resolve
+   from the semantic + accent + density layers, so a component never touches a
+   primitive or a raw brand hue. Accent tints are derived here from --accent so
+   every registered context gets them for free. Declared on every themed or
+   branded container, not only :root — a var() inside a custom property is
+   resolved where it is declared, so a nested [data-brand] would otherwise
+   inherit the master derivations.
+   ========================================================================== */
+:root,[data-theme],[data-brand]{
+  /* accent derivations (adapt to whichever brand context is active) */
+  --accent-subtle:color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-subtle-hover:color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-border:color-mix(in srgb, var(--accent) 40%, transparent);
+  --accent-focus:var(--accent);
+  --text-link:var(--accent);
+
+  /* controls (buttons, inputs, select, switch track…) */
+  --control-radius:var(--nk-radius-sm);
+  --control-font:var(--nk-font-ui);
+  --control-weight:var(--nk-weight-medium);
+
+  /* form fields */
+  --field-bg:var(--surface-card);
+  --field-border:var(--border-strong);
+  --field-border-hover:var(--nk-neutral-400);
+  --field-radius:var(--nk-radius-sm);
+  --field-text:var(--text-primary);
+  --field-placeholder:var(--text-muted);
+
+  /* cards & surfaces */
+  --card-bg:var(--surface-card);
+  --card-border:var(--border-default);
+  --card-radius:var(--nk-radius-md);
+  --card-shadow:var(--elevation-1);
+  --card-pad:var(--nk-space-5);
+
+  /* overlays */
+  --overlay-bg:var(--surface-overlay);
+  --overlay-radius:var(--nk-radius-lg);
+  --overlay-shadow:var(--elevation-4);
+
+  /* focus ring — an offset outline, so the gap shows the real surface underneath (page, card, modal) */
+  --focus-ring:var(--nk-focus-width) solid var(--accent-focus);
+  --focus-ring-offset:2px;
+}
+[data-theme="dark"],[data-theme="dark"] [data-brand]{
+  --field-bg:color-mix(in srgb, var(--nk-text-on-dark) 4%, var(--surface-card));
+  --field-border-hover:rgba(232,236,242,.30);
+}

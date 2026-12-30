@@ -1,0 +1,47 @@
+# Deployment repository for the Wepwawet revision-acceptance proof.
+#
+# This is a valid, self-contained Docker Compose document extended by
+# x-wepwawet. The image is the disposable tracer digest published for this
+# slice. Slice 3 activates the alder unit from this document and slice 4
+# delivers and rotates its one generated password.
+
+x-wepwawet:
+  version: 1
+  deployment: wepwawet-proof
+
+  secrets:
+    proof-token:
+      type: password
+      scope: unit
+      source:
+        kind: generated
+      rotation: manual
+
+  services:
+    proof:
+      endpoints:
+        web:
+          protocol: http
+          port: 8080
+      secrets:
+        - use: proof-token
+          as:
+            env: PROOF_TOKEN
+          on_change: redeploy
+
+  units:
+    alder:
+      target: alder
+      routes:
+        proof.web:
+          host: wepwawet-proof.example.net
+          exposure: private
+
+services:
+  proof:
+    image: git.example.com/nostreka/wepwawet-tracer/image@sha256:bbf400e0ceca4f0c56a85030bc1ca0d0ccb495eac0ee3c49650ead29f8025cf7
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 2s
+      timeout: 1s
+      retries: 3

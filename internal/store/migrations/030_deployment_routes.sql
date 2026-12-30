@@ -1,0 +1,2 @@
+ALTER TABLE target_routes ADD COLUMN deployment TEXT NOT NULL DEFAULT '';
+ALTER TABLE target_routes ADD COLUMN pathless INTEGER NOT NULL DEFAULT 0;

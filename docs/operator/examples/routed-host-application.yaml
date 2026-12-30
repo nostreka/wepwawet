@@ -1,0 +1,32 @@
+x-wepwawet:
+  version: 1
+  deployment: example-host-application
+  host_applications:
+    toolbox:
+      artifact:
+        family: toolbox
+        version: 1.0.0
+        variant: linux-amd64
+        digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      arguments: [serve]
+      endpoints:
+        web:
+          protocol: http
+          port: 13001
+      healthcheck:
+        endpoint: web
+        path: /healthz
+        responses: [200]
+  units:
+    toolbox:
+      target: hickory
+      executor: jamie
+      host_application: toolbox
+      routes:
+        toolbox.web:
+          host: toolbox.example.net
+          aliases: ["*.toolbox.example.net"]
+          exposure: private
+          tls: public
+
+services: {}

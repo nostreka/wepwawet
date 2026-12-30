@@ -1,0 +1,40 @@
+/* ============================================================================
+   NOSTREKA · TYPOGRAPHY TOKENS
+   Schibsted Grotesk carries the brand (wordmark, display, headings).
+   IBM Plex Sans does the work (body, UI). IBM Plex Mono is code, technical
+   labels and metadata. Specs from Brand Kit §03.
+   ========================================================================== */
+:root{
+  --nk-font-brand:'Schibsted Grotesk', system-ui, sans-serif;
+  --nk-font-ui:'IBM Plex Sans', system-ui, sans-serif;
+  --nk-font-mono:'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* weights (kit §03: 400 / 450 / 500 / 600) */
+  --nk-weight-regular:400;
+  --nk-weight-descriptor:450; /* horizontal descriptor (kit §03); Schibsted Grotesk is variable */
+  --nk-weight-medium:500;
+  --nk-weight-semibold:600;
+
+  /* tracking */
+  --nk-track-wordmark:-0.025em;
+  --nk-track-heading:-0.02em;
+  --nk-track-label:0.12em;      /* mono uppercase section labels */
+
+  /* line-heights */
+  --nk-leading-tight:1.15;
+  --nk-leading-snug:1.35;
+  --nk-leading-normal:1.65;
+
+  /* type scale — brand/display set in --nk-font-brand, body/UI in --nk-font-ui */
+  --nk-text-display:clamp(44px, 6vw, 76px);
+  --nk-text-h1:26px;
+  --nk-text-h2:20px;
+  --nk-text-h3:15px;
+  --nk-text-body:14px;
+  --nk-text-body-sm:13px;
+  --nk-text-ui:13px;
+  --nk-text-ui-sm:12px;
+  --nk-text-caption:11.5px;     /* minimum UI size */
+  --nk-text-mono:12px;
+  --nk-text-mono-sm:10.5px;
+}

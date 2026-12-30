@@ -1,0 +1,13 @@
+# Desired state of the {{.Deployment}} deployment.
+#
+# `wepwawet deployment create` writes this placeholder so the repository is
+# valid and bound from its first commit: it claims the deployment identity and
+# declares no service, so nothing is deployed yet. The first ordinary pull
+# request adds the services, units and routes together with the immutable image
+# digest they run, and merging it submits that exact revision.
+
+x-wepwawet:
+  version: 1
+  deployment: {{.Deployment}}
+
+services: {}

@@ -1,0 +1,28 @@
+/* ============================================================================
+   NOSTREKA · DENSITY PROFILES
+   Optional. Comfortable is the default. Compact tightens control heights,
+   padding and gaps for information-dense surfaces. Set with
+   [data-density="compact"] on any ancestor. The large control height is the
+   platform touch-target floor and never drops below the minimum hit target.
+   ========================================================================== */
+:root,
+[data-density="comfortable"]{
+  --control-height:36px;
+  --control-height-sm:30px;
+  --control-height-lg:44px;   /* touch-target floor */
+  --control-pad-x:14px;
+  --control-pad-x-sm:10px;
+  --control-gap:8px;
+  --field-pad-y:9px;
+  --stack-gap:16px;
+}
+[data-density="compact"]{
+  --control-height:30px;
+  --control-height-sm:26px;
+  --control-height-lg:38px;   /* pointer surfaces; enforce 44px on touch platforms */
+  --control-pad-x:11px;
+  --control-pad-x-sm:8px;
+  --control-gap:6px;
+  --field-pad-y:6px;
+  --stack-gap:12px;
+}

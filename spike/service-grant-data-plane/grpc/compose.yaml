@@ -1,0 +1,48 @@
+name: grant-grpc-spike
+
+networks:
+  consumer: { internal: true }
+  transport: { internal: true }
+  provider: { internal: true }
+
+services:
+  consumer:
+    image: curlimages/curl:8.21.0
+    command: [ "sleep", "infinity" ]
+    networks: [ consumer ]
+
+  egress:
+    image: git.example.com/nostreka/wepwawet/ghostunnel:v1.11.3
+    command:
+      - client
+      - --listen=0.0.0.0:8080
+      - --unsafe-listen
+      - --target=g-grpc-ingress:8443
+      - --cert=/pki/grants/grpc/client-g1.crt
+      - --key=/pki/grants/grpc/client-g1.key
+      - --cacert=/pki/ca.crt
+      - --verify-uri=spiffe://wepwawet.example.net/grant/grpc/server
+      - --override-server-name=g-grpc-ingress
+    volumes:
+      - ../pki:/pki:ro
+    networks:
+      consumer:
+        aliases: [ g-grpc-egress ]
+      transport: {}
+
+  ingress:
+    image: git.example.com/nostreka/wepwawet/envoy:v1.38.3
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./sds:/etc/envoy/sds
+      - ../pki:/pki:ro
+    networks:
+      transport:
+        aliases: [ g-grpc-ingress ]
+      provider: {}
+
+  provider:
+    image: moul/grpcbin:latest
+    networks:
+      provider:
+        aliases: [ provider ]

@@ -1,0 +1,58 @@
+name: grant-cdp-spike
+
+networks:
+  consumer: { internal: true }
+  transport: { internal: true }
+  provider: { internal: true }
+
+services:
+  consumer:
+    image: curlimages/curl:8.21.0
+    command: [ "sleep", "infinity" ]
+    networks: [ consumer ]
+
+  egress:
+    image: git.example.com/nostreka/wepwawet/ghostunnel:v1.11.3
+    command:
+      - client
+      - --listen=0.0.0.0:9222
+      - --unsafe-listen
+      - --target=g-cdp-ingress:8443
+      - --cert=/pki/grants/cdp/client-g1.crt
+      - --key=/pki/grants/cdp/client-g1.key
+      - --cacert=/pki/ca.crt
+      - --verify-uri=spiffe://wepwawet.example.net/grant/cdp/server
+      - --override-server-name=g-cdp-ingress
+    volumes:
+      - ../pki:/pki:ro
+    networks:
+      consumer:
+        aliases: [ g-cdp-egress ]
+      transport: {}
+
+  ingress:
+    image: git.example.com/nostreka/wepwawet/envoy:v1.38.3
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./sds:/etc/envoy/sds
+      - ../pki:/pki:ro
+    networks:
+      transport:
+        aliases: [ g-cdp-ingress ]
+      provider: {}
+
+  browser:
+    image: lscr.io/linuxserver/chromium:e2e1ec9c-ls47
+    environment:
+      - CHROME_CLI=--remote-debugging-port=9333
+      - DISABLE_IPV6=true
+    shm_size: 1g
+    networks:
+      provider:
+        aliases: [ provider ]
+
+  cdp-proxy:
+    image: nginx:1.29-alpine
+    network_mode: "service:browser"
+    volumes:
+      - ./cdp-proxy.conf:/etc/nginx/conf.d/default.conf:ro

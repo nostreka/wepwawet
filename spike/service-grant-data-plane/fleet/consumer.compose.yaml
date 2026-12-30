@@ -1,0 +1,35 @@
+# Runs on the consumer target (alder). The egress joins the internal
+# consumer network plus a routable Wepwawet-owned egress network through
+# which it reaches the provider target's Tailnet address. The application
+# container never joins the routable network.
+name: grant-fleet-spike-consumer
+
+networks:
+  consumer: { internal: true }
+  m2m-egress:
+    name: wepwawet-m2m-egress
+
+services:
+  consumer:
+    image: curlimages/curl:8.21.0
+    command: [ "sleep", "infinity" ]
+    networks: [ consumer ]
+
+  egress:
+    image: git.example.com/nostreka/wepwawet/ghostunnel:v1.11.3
+    command:
+      - client
+      - --listen=0.0.0.0:8080
+      - --unsafe-listen
+      - --target=100.64.0.23:15443
+      - --cert=/pki/grants/fleet/client-g1.crt
+      - --key=/pki/grants/fleet/client-g1.key
+      - --cacert=/pki/ca.crt
+      - --verify-uri=spiffe://wepwawet.example.net/grant/fleet/server
+      - --override-server-name=g-fleet-ingress
+    volumes:
+      - ./pki:/pki:ro
+    networks:
+      consumer:
+        aliases: [ g-fleet-egress ]
+      m2m-egress: {}

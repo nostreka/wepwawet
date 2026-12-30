@@ -1,0 +1,86 @@
+/* ============================================================================
+   NOSTREKA · PRIMITIVE TOKENS
+   Raw, context-free values. The Brand Kit is the source of truth — neutrals,
+   identity accents, semantics, radii and motion are copied verbatim (only
+   Home, AI, Memory and Games are implemented accent contexts, see readme.md).
+   Never invent brand colors, fonts or radii; add to the SCALE here, never new
+   hues. Scales (neutral ramp, spacing) are complete by design — a step
+   without a consumer today is not dead.
+   ========================================================================== */
+:root{
+  /* ── Neutrals (Brand Kit §01, verbatim) ── */
+  --nk-ink:#171c24;
+  --nk-dark:#12151b;
+  --nk-dark-elev:#171c24;
+  --nk-offwhite:#f4f5f6;
+  --nk-paper:#fbfcfe;
+  --nk-text-on-dark:#e8ecf2;
+  --nk-muted:#5c6672;
+  --nk-muted-dark:#9aa3b0;
+  --nk-border:#e3e7ee;
+  --nk-border-dark:rgba(232,236,242,.12);
+
+  /* ── Extended neutral ramp (derived — surfaces, borders, disabled states) ── */
+  --nk-neutral-0:#ffffff;
+  --nk-neutral-25:#fbfcfe;   /* = paper   */
+  --nk-neutral-50:#f4f5f6;   /* = offwhite */
+  --nk-neutral-100:#eceef2;
+  --nk-neutral-200:#e3e7ee;  /* = border  */
+  --nk-neutral-300:#d3d9e2;
+  --nk-neutral-400:#b4bcc8;
+  --nk-neutral-500:#8b93a0;
+  --nk-neutral-600:#666f7d;  /* ≥ 4.5:1 on every light surface */
+  --nk-neutral-700:#5c6672;  /* = muted   */
+  --nk-neutral-800:#2a313c;
+  --nk-neutral-850:#1f242d;
+  --nk-neutral-900:#171c24;  /* = ink / dark-elev */
+  --nk-neutral-950:#12151b;  /* = dark    */
+
+  /* ── Identity accents — REGISTERED CONTEXTS ONLY (normalization #2) ──
+     text rail: light bg, L 0.52–0.55 C≤0.10 (Games 0.14) → ≥4.5:1, safe for text
+     field rail: dark bg / icon fields, L≈0.78 → never body text on white */
+  --nk-home:oklch(0.53 0.10 165);   --nk-home-field:#62D2A2;         /* heritage mint */
+  --nk-ai:oklch(0.52 0.10 245);     --nk-ai-field:oklch(0.78 0.10 245);
+  --nk-memory:oklch(0.52 0.09 300); --nk-memory-field:oklch(0.78 0.09 300);
+  --nk-games:oklch(0.55 0.14 40);   --nk-games-field:oklch(0.78 0.12 45);
+  /* Labs, Robotics, Studio, Cloud are reserved in the Brand Kit registry (§05) but not
+     implemented as contexts here. Mint a new accent only via the kit §06 cookbook, then
+     register it in the kit and in brand-accents.css together. */
+
+  /* ── Semantic hues — components only (never an identity slot) ── */
+  --nk-error:oklch(0.50 0.19 27);    --nk-error-field:oklch(0.70 0.18 24);
+  --nk-warning:oklch(0.52 0.11 80);  --nk-warning-field:oklch(0.78 0.13 85);
+  --nk-success:oklch(0.52 0.12 150); --nk-success-field:oklch(0.74 0.13 150);
+  --nk-info:oklch(0.52 0.10 240);    --nk-info-field:oklch(0.74 0.10 240);
+
+  /* ── Radii (Brand Kit §01, verbatim) — no other corner exists ── */
+  --nk-radius-xs:4px;
+  --nk-radius-sm:6px;
+  --nk-radius-md:10px;
+  --nk-radius-lg:14px;
+  --nk-radius-pill:999px;
+  --nk-icon-radius:23%;      /* app-icon corner, % of side (frozen) */
+
+  /* ── Border & focus widths ── */
+  --nk-border-width:1px;
+  --nk-border-width-strong:1.5px;
+  --nk-focus-width:2px;
+
+  /* ── Spacing scale (4px base) ── */
+  --nk-space-0:0;   --nk-space-px:1px;
+  --nk-space-1:4px; --nk-space-2:8px;  --nk-space-3:12px; --nk-space-4:16px;
+  --nk-space-5:20px;--nk-space-6:24px; --nk-space-8:32px; --nk-space-10:40px;
+  --nk-space-12:48px;--nk-space-16:64px;--nk-space-20:80px;--nk-space-24:96px;
+
+  /* ── Elevation — quiet, cool-tinted; no glow, no colored shadow ── */
+  --nk-shadow-1:0 1px 2px rgba(18,21,27,.06), 0 1px 3px rgba(18,21,27,.05);
+  --nk-shadow-2:0 2px 6px rgba(18,21,27,.07), 0 1px 2px rgba(18,21,27,.06);
+  --nk-shadow-3:0 8px 24px rgba(18,21,27,.10), 0 2px 6px rgba(18,21,27,.06);
+  --nk-shadow-4:0 16px 48px rgba(18,21,27,.16), 0 4px 12px rgba(18,21,27,.08);
+
+  /* ── Motion (Brand Kit §01/§07, verbatim) — structural runs once ≤ 400 ms; breath = one loading cycle ── */
+  --nk-motion-fast:160ms;
+  --nk-motion-base:240ms;
+  --nk-motion-breath:3.4s;
+  --nk-motion-ease:cubic-bezier(.3,0,.4,1);
+}

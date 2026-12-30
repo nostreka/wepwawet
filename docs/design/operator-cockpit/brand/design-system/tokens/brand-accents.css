@@ -1,0 +1,107 @@
+/* ============================================================================
+   NOSTREKA · BRAND ACCENT CONTEXTS
+   Product context changes ONLY these accent tokens. It does not fork geometry,
+   spacing or component code. Registered contexts: master (default, neutral/ink)
+   + Home, AI, Memory, Games. Set with [data-brand="…"] on any ancestor; combine
+   with [data-theme="…"].
+
+     --accent          identity / interactive color for the current surface
+     --accent-hover    solid-fill hover
+     --accent-active   solid-fill pressed
+     --accent-on-solid text/icon color on a solid accent fill
+     --accent-field    field-rail color (marks, app-icon fields, avatars)
+
+   Light surfaces use the TEXT rail (L≈0.52, ≥4.5:1). Dark surfaces use the
+   FIELD rail (L≈0.78) with dark text on solid fills. Subtle/border tints are
+   derived from --accent in components.css.
+   ========================================================================== */
+
+/* ── MASTER — the umbrella brand is neutral. No hue belongs to Nostreka itself;
+      identity is carried by weight and the ink mark. ── */
+:root,
+[data-brand="master"]{
+  --accent:var(--nk-ink);
+  --accent-hover:#0b0e13;
+  --accent-active:#000000;
+  --accent-on-solid:#ffffff;
+  --accent-field:var(--nk-text-on-dark);
+}
+
+/* ── HOME — warm heritage mint ── */
+[data-brand="home"]{
+  --accent:var(--nk-home);
+  --accent-hover:oklch(0.46 0.10 165);
+  --accent-active:oklch(0.40 0.10 165);
+  --accent-on-solid:#ffffff;
+  --accent-field:var(--nk-home-field);
+}
+
+/* ── AI — precise, calm blue ── */
+[data-brand="ai"]{
+  --accent:var(--nk-ai);
+  --accent-hover:oklch(0.45 0.10 245);
+  --accent-active:oklch(0.39 0.10 245);
+  --accent-on-solid:#ffffff;
+  --accent-field:var(--nk-ai-field);
+}
+
+/* ── MEMORY — quiet violet ── */
+[data-brand="memory"]{
+  --accent:var(--nk-memory);
+  --accent-hover:oklch(0.45 0.09 300);
+  --accent-active:oklch(0.39 0.09 300);
+  --accent-on-solid:#ffffff;
+  --accent-field:var(--nk-memory-field);
+}
+
+/* ── GAMES — expressive amber (may push chroma) ── */
+[data-brand="games"]{
+  --accent:var(--nk-games);
+  --accent-hover:oklch(0.49 0.14 40);
+  --accent-active:oklch(0.43 0.14 40);
+  --accent-on-solid:#ffffff;
+  --accent-field:var(--nk-games-field);
+}
+
+/* ── DARK-THEME ACCENTS — solid fills use the bright field rail with dark text ── */
+[data-theme="dark"],
+[data-theme="dark"][data-brand="master"],
+[data-theme="dark"] [data-brand="master"]{
+  --accent:var(--nk-text-on-dark);
+  --accent-hover:#ffffff;
+  --accent-active:var(--nk-neutral-300);
+  --accent-on-solid:var(--nk-dark);
+  --accent-field:var(--nk-text-on-dark);
+}
+[data-theme="dark"][data-brand="home"],
+[data-theme="dark"] [data-brand="home"]{
+  --accent:var(--nk-home-field);
+  --accent-hover:oklch(0.87 0.11 163);
+  --accent-active:oklch(0.74 0.11 163);
+  --accent-on-solid:#0d1015;
+  --accent-field:var(--nk-home-field);
+}
+[data-theme="dark"][data-brand="ai"],
+[data-theme="dark"] [data-brand="ai"]{
+  --accent:var(--nk-ai-field);
+  --accent-hover:oklch(0.85 0.10 245);
+  --accent-active:oklch(0.72 0.10 245);
+  --accent-on-solid:#0d1015;
+  --accent-field:var(--nk-ai-field);
+}
+[data-theme="dark"][data-brand="memory"],
+[data-theme="dark"] [data-brand="memory"]{
+  --accent:var(--nk-memory-field);
+  --accent-hover:oklch(0.85 0.09 300);
+  --accent-active:oklch(0.72 0.09 300);
+  --accent-on-solid:#0d1015;
+  --accent-field:var(--nk-memory-field);
+}
+[data-theme="dark"][data-brand="games"],
+[data-theme="dark"] [data-brand="games"]{
+  --accent:var(--nk-games-field);
+  --accent-hover:oklch(0.85 0.12 45);
+  --accent-active:oklch(0.72 0.12 45);
+  --accent-on-solid:#0d1015;
+  --accent-field:var(--nk-games-field);
+}

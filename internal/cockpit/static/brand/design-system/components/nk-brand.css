@@ -1,0 +1,47 @@
+/* ============================================================================
+   NOSTREKA · BRAND LAYER
+   Brand Kit §03 typography and §04 lockups as classes — the production home of
+   the wordmark, descriptor and type roles. Reads typography tokens only.
+   Vertical descriptors are set by ../../brand-kit/descriptor.js
+   (nkApplyDescriptors), never by hand; the values here are its starting point.
+
+   Lockup markup (font-size on .nk-lockup = wordmark size; floors: P1 ≥ 18 px,
+   P3/P4 ≥ 22 px, utility ≥ 13 px — below the vertical floor use the utility):
+     <span class="nk-lockup">                              P1 master — symbol + wordmark
+     <span class="nk-lockup">… <span class="nk-lockup__descriptor" data-nk-desc>Home</span>   P3 sub-brand
+     <span class="nk-lockup nk-lockup--display">…         P4 display / splash, on black
+     <span class="nk-lockup nk-lockup--utility">           horizontal, chrome < 72 px
+   inside: <svg class="nk-lockup__symbol">symbol.svg path</svg>
+           <span class="nk-wordmark" data-nk-wm>Nostreka</span>
+   The symbol and descriptor take --accent (ink in the master context), the
+   wordmark stays ink / white.
+   ========================================================================== */
+
+/* ── page base: every themed container paints its own surface ── */
+body,[data-theme]{background:var(--surface-page);color:var(--text-primary)}
+
+/* ── type roles (kit §03) ── */
+.nk-wordmark{font-family:var(--nk-font-brand);font-weight:var(--nk-weight-semibold);letter-spacing:var(--nk-track-wordmark);line-height:1;white-space:nowrap;color:inherit}
+.nk-display{font:var(--nk-weight-semibold) var(--nk-text-display)/var(--nk-leading-tight) var(--nk-font-brand);letter-spacing:var(--nk-track-heading);color:var(--text-primary)}
+.nk-h1{font:var(--nk-weight-semibold) var(--nk-text-h1)/var(--nk-leading-snug) var(--nk-font-brand);letter-spacing:var(--nk-track-heading);color:var(--text-primary)}
+.nk-h2{font:var(--nk-weight-semibold) var(--nk-text-h2)/var(--nk-leading-snug) var(--nk-font-brand);letter-spacing:var(--nk-track-heading);color:var(--text-primary)}
+.nk-h3{font:var(--nk-weight-semibold) var(--nk-text-h3)/var(--nk-leading-snug) var(--nk-font-brand);color:var(--text-primary)}
+.nk-body{font:var(--nk-weight-regular) var(--nk-text-body)/var(--nk-leading-normal) var(--nk-font-ui);color:var(--text-primary)}
+.nk-code{font:var(--nk-weight-regular) var(--nk-text-mono)/var(--nk-leading-normal) var(--nk-font-mono)}
+.nk-section-label{font:var(--nk-weight-medium) var(--nk-text-mono-sm)/1 var(--nk-font-mono);letter-spacing:var(--nk-track-label);text-transform:uppercase;color:var(--text-muted)}
+
+/* ── lockups (kit §04) ── */
+.nk-lockup{display:inline-flex;flex-direction:column;align-items:center;font-size:24px;line-height:1;color:var(--text-primary);white-space:nowrap}
+.nk-lockup__symbol{width:1.58em;height:1.58em;flex:none;color:var(--accent);margin-bottom:.5em}
+.nk-lockup .nk-wordmark{font-size:1em}
+.nk-lockup__descriptor{margin-top:.29em;font-family:var(--nk-font-brand);font-weight:var(--nk-weight-medium);font-size:.46em;letter-spacing:.26em;margin-right:-.26em;text-transform:uppercase;color:var(--accent)}
+.nk-lockup--display{color:var(--nk-text-on-dark)}
+.nk-lockup--display .nk-lockup__symbol{width:2.17em;height:2.17em;margin-bottom:.67em;color:currentColor}
+.nk-lockup--display .nk-lockup__descriptor{margin-top:.33em;color:var(--nk-muted-dark)}
+.nk-lockup--utility{flex-direction:row;align-items:center;gap:.58em}
+.nk-lockup--utility .nk-lockup__symbol{width:1.42em;height:1.42em;margin:0;transform:translateY(.04em)}
+.nk-lockup--utility .nk-wordmark{word-spacing:.1em}
+.nk-descriptor{font-weight:var(--nk-weight-descriptor);color:var(--accent)}   /* horizontal: inside .nk-wordmark, after one word space */
+
+/* ── app icon field (kit §02): the coloured field with the frozen corner; put the white-frame mark inside ── */
+.nk-app-icon{display:inline-block;aspect-ratio:1;border-radius:var(--nk-icon-radius);background:var(--accent-field);overflow:hidden;color:#fff}

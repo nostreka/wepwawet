@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+# Names of tokens, fields and files, and a made-up public key. None is a secret.
+[[allowlists]]
+regexTarget = "line"
+regexes = [
+  '''wepwawet-publisher-12(-2)?''',
+  '''mkey:(0123456789abcdef){4}''',
+  '''b2_application_key''',
+  '''proof-token''',
+  '''publisher_generation=2''',
+]

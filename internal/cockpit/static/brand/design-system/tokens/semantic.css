@@ -1,0 +1,100 @@
+/* ============================================================================
+   NOSTREKA · SEMANTIC TOKENS
+   Surfaces, text, borders, elevation and status — resolved per THEME.
+   Light on :root, dark under [data-theme="dark"]. Components consume these
+   (and the accent tokens in brand-accents.css) — never the raw primitives.
+   ========================================================================== */
+:root{
+  color-scheme: light;
+
+  /* surfaces */
+  --surface-page:var(--nk-paper);
+  --surface-sunken:var(--nk-offwhite);
+  --surface-card:var(--nk-neutral-0);
+  --surface-raised:var(--nk-neutral-0);
+  --surface-overlay:var(--nk-neutral-0);
+  --surface-inverse:var(--nk-dark);
+  --surface-hover:rgba(18,21,27,.045);
+  --surface-active:rgba(18,21,27,.075);
+  --surface-disabled:var(--nk-neutral-100);
+  --scrim:rgba(18,21,27,.42);
+
+  /* text — every step ≥ 4.5:1 on page, card and sunken surfaces (kit §05); disabled is exempt */
+  --text-primary:var(--nk-ink);
+  --text-secondary:var(--nk-muted);
+  --text-muted:var(--nk-neutral-600);
+  --text-on-inverse:var(--nk-text-on-dark);
+  --text-disabled:var(--nk-neutral-400);
+  /* --text-link derives from --accent in components.css */
+
+  /* borders */
+  --border-subtle:var(--nk-neutral-100);
+  --border-default:var(--nk-border);
+  --border-strong:var(--nk-neutral-300);
+  --border-inverse:var(--nk-border-dark);
+
+  /* elevation */
+  --elevation-1:var(--nk-shadow-1);
+  --elevation-2:var(--nk-shadow-2);
+  --elevation-3:var(--nk-shadow-3);
+  --elevation-4:var(--nk-shadow-4);
+
+  /* status — text / surface / border (light) */
+  --status-error:var(--nk-error);
+  --status-error-surface:oklch(0.965 0.018 27);
+  --status-error-border:oklch(0.86 0.07 27);
+  --status-warning:var(--nk-warning);
+  --status-warning-surface:oklch(0.965 0.03 85);
+  --status-warning-border:oklch(0.86 0.08 85);
+  --status-success:var(--nk-success);
+  --status-success-surface:oklch(0.965 0.03 150);
+  --status-success-border:oklch(0.86 0.07 150);
+  --status-info:var(--nk-info);
+  --status-info-surface:oklch(0.965 0.02 240);
+  --status-info-border:oklch(0.86 0.06 240);
+}
+
+[data-theme="dark"]{
+  color-scheme: dark;
+
+  --surface-page:var(--nk-dark);
+  --surface-sunken:#0d1015;
+  --surface-card:var(--nk-dark-elev);
+  --surface-raised:var(--nk-neutral-850);
+  --surface-overlay:var(--nk-neutral-850);
+  --surface-inverse:var(--nk-offwhite);
+  --surface-hover:rgba(232,236,242,.06);
+  --surface-active:rgba(232,236,242,.10);
+  --surface-disabled:rgba(232,236,242,.04);
+  --scrim:rgba(6,8,11,.62);
+
+  --text-primary:var(--nk-text-on-dark);
+  --text-secondary:var(--nk-muted-dark);
+  --text-muted:var(--nk-neutral-500);
+  --text-on-inverse:var(--nk-ink);
+  --text-disabled:var(--nk-neutral-600);
+
+  --border-subtle:rgba(232,236,242,.07);
+  --border-default:var(--nk-border-dark);
+  --border-strong:rgba(232,236,242,.20);
+  --border-inverse:var(--nk-border);
+
+  --elevation-1:0 1px 2px rgba(0,0,0,.40);
+  --elevation-2:0 2px 8px rgba(0,0,0,.45);
+  --elevation-3:0 10px 30px rgba(0,0,0,.50);
+  --elevation-4:0 20px 56px rgba(0,0,0,.60);
+
+  /* on dark, status TEXT uses the brighter field rail; surfaces go deep-tinted */
+  --status-error:var(--nk-error-field);
+  --status-error-surface:oklch(0.30 0.07 27);
+  --status-error-border:oklch(0.44 0.12 27);
+  --status-warning:var(--nk-warning-field);
+  --status-warning-surface:oklch(0.32 0.06 85);
+  --status-warning-border:oklch(0.46 0.10 85);
+  --status-success:var(--nk-success-field);
+  --status-success-surface:oklch(0.30 0.06 150);
+  --status-success-border:oklch(0.44 0.10 150);
+  --status-info:var(--nk-info-field);
+  --status-info-surface:oklch(0.30 0.05 240);
+  --status-info-border:oklch(0.44 0.09 240);
+}

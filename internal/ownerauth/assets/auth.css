@@ -1,0 +1,44 @@
+/* Auth layer: the sign-in, enrollment and passkey pages. It reads design
+   system tokens only, is scoped to .owner-auth so it cannot reach cockpit
+   markup, and exists as a file so these pages carry no inline style. */
+*,*::before,*::after{box-sizing:border-box}
+
+body.owner-auth{
+  margin:0;
+  font:var(--nk-weight-regular) var(--nk-text-body)/var(--nk-leading-normal) var(--nk-font-ui);
+  background:var(--surface-page);
+  color:var(--text-primary);
+}
+
+.owner-auth main{max-width:1280px;margin:0 auto;padding:var(--nk-space-5)}
+.owner-auth p{margin:0 0 var(--nk-space-2)}
+
+.owner-auth .center{max-width:420px;margin:var(--nk-space-16) auto 0;text-align:center}
+.owner-auth .center .nk-lockup{font-size:24px;margin-bottom:var(--nk-space-5)}
+.owner-auth .wide{max-width:560px;margin:var(--nk-space-16) auto 0}
+
+/* The master brand symbol, painted from the shared asset so the mark is never
+   a second copy of the artwork. currentColor keeps the accent the lockup sets. */
+.owner-auth .owner-symbol{
+  display:inline-block;
+  background:currentColor;
+  -webkit-mask:url("/assets/brand/assets/symbol.svg") center/contain no-repeat;
+  mask:url("/assets/brand/assets/symbol.svg") center/contain no-repeat;
+}
+
+.owner-auth .lead{margin-bottom:var(--nk-space-4)}
+.owner-auth .note{margin-top:var(--nk-space-4)}
+.owner-auth .muted{color:var(--text-secondary)}
+.owner-auth .cap{font-size:var(--nk-text-caption);color:var(--text-secondary)}
+.owner-auth .field{text-align:left;margin-bottom:var(--nk-space-4)}
+
+.owner-auth .passkeys{list-style:none;margin:0 0 var(--nk-space-5);padding:0}
+.owner-auth .passkeys li{
+  display:flex;gap:var(--nk-space-4);align-items:baseline;justify-content:space-between;
+  padding:var(--nk-space-3) 0;border-top:1px solid var(--border-default);
+}
+
+.owner-auth [hidden]{display:none}
+.owner-auth .problem{color:var(--status-error)}
+
+@media (max-width: 640px){ .owner-auth .center{margin-top:var(--nk-space-8)} }

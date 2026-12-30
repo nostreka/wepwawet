@@ -1,0 +1,27 @@
+# Runs on the provider target (dogwood). The ingress listener is published
+# only on the target's Tailnet address; the provider itself stays internal.
+name: grant-fleet-spike-provider
+
+networks:
+  provider: { internal: true }
+  m2m-ingress:
+    name: wepwawet-m2m-ingress
+
+services:
+  ingress:
+    image: git.example.com/nostreka/wepwawet/envoy:v1.38.3
+    ports:
+      - "100.64.0.23:15443:8443"
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./sds:/etc/envoy/sds
+      - ./pki:/pki:ro
+    networks:
+      provider: {}
+      m2m-ingress: {}
+
+  provider:
+    image: jmalloc/echo-server:v0.3.7
+    networks:
+      provider:
+        aliases: [ provider ]

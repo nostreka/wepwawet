@@ -1,0 +1,1 @@
+ALTER TABLE targets ADD COLUMN route_host TEXT NOT NULL DEFAULT '';

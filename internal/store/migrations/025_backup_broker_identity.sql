@@ -1,0 +1,2 @@
+ALTER TABLE targets ADD COLUMN backup_primary TEXT NOT NULL DEFAULT '';
+ALTER TABLE targets ADD COLUMN backup_mirror TEXT NOT NULL DEFAULT '';

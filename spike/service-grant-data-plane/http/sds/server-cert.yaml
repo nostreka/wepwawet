@@ -1,0 +1,6 @@
+resources:
+- "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+  name: grant_server_cert
+  tls_certificate:
+    certificate_chain: { filename: /pki/grants/http/server-g1.crt }
+    private_key: { filename: /pki/grants/http/server-g1.key }

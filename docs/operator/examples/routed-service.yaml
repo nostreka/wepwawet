@@ -1,0 +1,37 @@
+x-wepwawet:
+  version: 1
+  deployment: example-web
+  secrets:
+    session-token:
+      type: password
+      scope: unit
+      source:
+        kind: generated
+      rotation: manual
+  services:
+    api:
+      endpoints:
+        web:
+          protocol: http
+          port: 8080
+      secrets:
+        - use: session-token
+          as:
+            env: SESSION_TOKEN
+          on_change: redeploy
+  units:
+    primary:
+      target: alder
+      routes:
+        api.web:
+          host: example-web.example.net
+          exposure: private
+
+services:
+  api:
+    image: git.example.com/nostreka/example/image@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 2s
+      timeout: 1s
+      retries: 3

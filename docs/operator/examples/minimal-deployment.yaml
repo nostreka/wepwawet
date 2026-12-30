@@ -1,0 +1,10 @@
+x-wepwawet:
+  version: 1
+  deployment: example-proof
+  units:
+    primary:
+      target: alder
+
+services:
+  api:
+    image: git.example.com/nostreka/example/image@sha256:0000000000000000000000000000000000000000000000000000000000000000

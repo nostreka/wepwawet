@@ -1,0 +1,14 @@
+/* Nostreka Design System — global entry point.
+   Consumers link THIS file only. It is a manifest of @import lines; every token
+   and @font-face ships through this closure. Order is cosmetic (custom
+   properties resolve at use time), but reads primitive → derived. */
+@import "tokens/fonts.css";
+@import "tokens/primitives.css";
+@import "tokens/typography.css";
+@import "tokens/semantic.css";
+@import "tokens/brand-accents.css";
+@import "tokens/density.css";
+@import "tokens/components.css";
+@import "components/nk-brand.css";
+@import "components/nk-components.css";
+/* Vertical lockup descriptors: also load ../brand-kit/descriptor.js (runs nkApplyDescriptors on font load). */

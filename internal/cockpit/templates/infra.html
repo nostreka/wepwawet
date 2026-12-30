@@ -1,0 +1,165 @@
+{{define "infra-nav"}}
+<nav class="infra-tabs" aria-label="Operations">
+  <a href="/operations" {{if not .Infra}}aria-current="page"{{end}}>Fleet activity</a>
+  <a href="/operations/infra" {{if and .Infra (eq .Infra.Tab "playbooks")}}aria-current="page"{{end}}>Playbooks</a>
+  <a href="/operations/infra?tab=terraform" {{if and .Infra (eq .Infra.Tab "terraform")}}aria-current="page"{{end}}>Terraform</a>
+  <a href="/operations/infra?tab=automations" {{if and .Infra (eq .Infra.Tab "automations")}}aria-current="page"{{end}}>Automations</a>
+  <a href="/operations/infra?tab=history" {{if and .Infra (eq .Infra.Tab "history")}}aria-current="page"{{end}}>Run history</a>
+  <a href="/operations/infra?tab=run" {{if and .Infra (eq .Infra.Tab "run")}}aria-current="page"{{end}}>Run</a>
+</nav>
+{{end}}
+
+{{define "infra"}}
+{{with .Infra}}
+{{if eq .Tab "problem"}}<p><a class="nk-link" href="/operations/infra?tab=run">Return to Run</a></p>
+{{else if .Review}}
+{{with .Review}}
+<div class="subject-layout">
+<section class="nk-card infra-review">
+<p class="nk-section-label">Operator · {{$.Infra.Controller}}</p>
+<h2>{{.Name}} · {{.Mode}}</h2>
+<p>{{.Operation.Summary}}</p>
+<dl class="facts">
+<div><dt>Scope</dt><dd>{{.Operation.Target}}</dd></div>
+{{range $key,$value:=.Parameters}}<div><dt>{{$key}}</dt><dd><code>{{$value}}</code></dd></div>{{end}}
+<div><dt>Risk</dt><dd>{{.Operation.Risk}}</dd></div>
+<div><dt>Reviewed source</dt><dd>{{$rev := .Revision}}{{with infraFile .Revision "catalog/operations.yml"}}<a class="nk-link" href="{{.}}"><code>{{$rev}}</code></a>{{else}}<code>{{.Revision}}</code>{{end}}</dd></div>
+<div><dt>Expires</dt><dd>{{stamp .Expires}}</dd></div>
+</dl>
+{{if .Operation.Runbook}}{{with infraFile .Revision .Operation.Runbook}}<a class="nk-link" href="{{.}}">Open runbook</a>{{else}}<code>{{.Operation.Runbook}}</code>{{end}}{{end}}
+</section>
+<aside><section class="nk-card actions">
+<h2>Confirm {{.Mode}}</h2>
+{{if eq .Mode "apply"}}<p class="nk-alert nk-alert--warning">Apply changes the selected infrastructure.</p>{{end}}
+<form class="desktop-action" method="post" action="{{$.ActionURL}}" data-execute>
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+<label for="confirm">Type <strong>{{.Name}}</strong> to confirm</label>
+<input class="nk-input" required autocomplete="off" name="confirm" id="confirm">
+<button class="nk-btn nk-btn--primary nk-btn--block" type="submit">Confirm {{.Mode}}</button>
+<p class="nk-helper" role="status" data-submit-status>Accepted work continues if you close this tab.</p>
+</form>
+<p class="mobile-only">Use the desktop view to execute.</p>
+<a class="nk-link" href="/operations/infra?tab=run&select={{.Name}}&mode={{.Mode}}">Change selection</a>
+</section></aside>
+</div>{{end}}
+{{else if eq .Tab "history"}}
+<div class="section-heading"><h2>Infrastructure runs</h2>{{if or .Book .Name}}<a class="nk-link" href="/operations/infra?tab=history">All runs</a>{{end}}</div>
+<p class="muted">Cockpit submissions and completed runs reported by nosop or the Ansible callback. Offline controllers may still have local records.</p>
+{{if .Book}}<p>Direct playbook runs · <code>{{.Book}}</code></p>{{end}}
+{{if .Name}}<p>Operation · <code>{{.Name}}</code></p>{{end}}
+{{if .History}}<div class="operation-list">
+{{range .History}}
+<article class="operation-row infra-run" id="run-{{.ID}}">
+<div>
+<p class="nk-section-label">{{.Origin}} · {{.Target}} / {{.Executor}}</p>
+<h3>{{if .Name}}<a href="/operations/infra?tab=run&select={{.Name}}">{{.Name}}</a>{{else}}<a href="/operations/infra?select={{.Playbook}}">{{.Playbook}}</a>{{end}} · {{.Mode}}</h3>
+{{if .Hosts}}<p>Hosts{{range .Hosts}} <code>{{.}}</code>{{end}}</p>{{end}}
+{{range $key,$value:=.Parameters}}<p><code>{{$key}} = {{$value}}</code></p>{{end}}
+{{if .Reason}}<p>{{replace .Reason}}</p>{{end}}
+<p class="muted">{{if .Revision}}{{$rev := .Revision}}{{with infraFile .Revision "catalog/operations.yml"}}<a href="{{.}}">Source {{short $rev}}</a>{{else}}Source {{short .Revision}}{{end}}{{else}}Revision unknown{{end}} {{if .OperationID}} · <a href="{{operationURL .OperationID}}">Execution {{short .OperationID}}</a>{{end}}</p>
+</div>
+<div class="row-meta"><span class="nk-badge nk-badge--{{badge .Status}}">{{.Status}}</span>
+<p>{{if .OperationID}}Submitted{{else}}Started{{end}} {{stamp .Started}}</p>
+{{if .Finished}}<p>Finished {{stamp .Finished}}</p><p>{{infraCounts .}}</p>{{end}}</div>
+</article>
+{{end}}</div>{{else}}<p class="empty-line">No matching runs recorded.</p>{{end}}
+<nav class="pagination" aria-label="Run history pages">{{if $.PreviousURL}}<a href="{{$.PreviousURL}}">Newer</a>{{end}}{{if $.NextURL}}<a href="{{$.NextURL}}">Older</a>{{end}}</nav>
+{{else if not .Revision}}
+<div class="nk-empty"><h2>Waiting for the infrastructure catalog</h2><p>No catalog received yet from {{.Controller}}. Run history and the standalone CLI are still available.</p></div>
+{{else}}
+<div class="infra-meta">
+  <span>{{$rev := .Revision}}{{with infraFile .Revision "catalog/operations.yml"}}<a class="nk-link" href="{{.}}">Source · {{short $rev}}</a>{{else}}Source · {{short .Revision}}{{end}} · received {{stamp .ObservedAt}}</span>
+  <span>{{len .Playbooks}} playbooks · {{len .Operations}} related operations · {{len .Automations}} declared triggers</span>
+</div>
+{{if .Stale}}<p class="nk-alert nk-alert--warning">Last known catalog. Reviews resume when {{.Controller}} reports a fresh snapshot.</p>{{end}}
+{{if eq .Tab "automations"}}<p class="muted">These are declared triggers. A schedule for a service installed by Ansible does not run its installer. Check history for observed runs.</p>{{end}}
+<div class="infra-layout">
+<section>
+<form class="search-controls" method="get" action="/operations/infra">
+<input type="hidden" name="tab" value="{{.Tab}}">
+<input type="search" class="nk-input" name="q" value="{{$.Query}}" aria-label="Search current view" placeholder="Name, host or purpose">
+<button class="nk-btn nk-btn--secondary" type="submit">Search</button>
+</form>
+<div class="infra-meta"><span>{{len .Items}} result{{if ne (len .Items) 1}}s{{end}}</span>{{if $.Query}}<a class="nk-link" href="/operations/infra?tab={{.Tab}}">Clear search</a>{{end}}</div>
+<div class="infra-list">
+{{range .Items}}
+<a href="{{.URL}}" {{if .Active}}aria-current="true"{{end}}>
+<span class="nk-section-label">{{.Label}}</span>
+<strong>{{.Title}}</strong>
+<span class="muted">{{.Description}}</span>
+</a>
+{{end}}
+</div></section>
+<section class="infra-detail" id="selection" tabindex="-1">
+{{if not .Items}}<h2>No results</h2><p>Try a different search or another tab.</p>
+{{else if not (or .Book .Related)}}<h2>Selection unavailable</h2><p>Choose an entry from this catalog revision.</p>
+{{else}}
+{{if .Book}}
+<div class="infra-links">{{with infraFile .Revision .Book}}<a class="nk-link" href="{{.}}">Playbook source ↗</a>{{end}}<a href="/operations/infra?tab=history&book={{.Book}}">Direct runs</a></div>
+<h2><code>{{.Book}}</code></h2>
+{{if .Triggers}}
+{{range .Triggers}}
+<section class="infra-trigger">
+<p class="nk-section-label">{{if eq .Kind "ansible"}}Runs Ansible{{else}}Installed by Ansible{{end}}</p>
+<h3>{{.Name}}</h3>
+<p><strong>{{.Trigger}}</strong> · {{.Target}}</p>
+<p>{{.Effect}}</p>
+{{if .Tag}}<p>Tag <code>{{.Tag}}</code></p>{{end}}
+{{if eq .Kind "ansible"}}
+{{with $.Infra.LatestTrigger}}<p><span class="nk-badge nk-badge--{{badge .Status}}">{{.Status}}</span> Last reported {{.Origin}} run · {{stamp .Finished}}</p>
+{{else}}<p class="muted">No automated run reported for this playbook yet.</p>{{end}}
+{{else}}<p class="muted">The service runs independently. Its executions do not appear as playbook runs.</p>{{end}}
+{{with infraFile $.Infra.Revision .Source}}<a class="nk-link" href="{{.}}">Trigger source ↗</a>{{end}}
+</section>
+{{end}}
+{{else}}<p class="muted">No trigger recorded for this playbook.</p>{{end}}
+{{if eq .Tab "automations"}}<a class="nk-btn nk-btn--secondary" href="/operations/infra?select={{.Book}}#selection">View playbook and operations</a>
+{{else}}<h3>Related operations</h3>{{end}}
+{{end}}
+{{range .Related}}{{$op := .}}
+<article class="infra-entry">
+<div class="infra-links"><span class="nk-badge nk-badge--neutral">{{.Risk}} risk</span><span class="muted">{{.Status}}</span>
+<a href="/operations/infra?tab=history&name={{.Name}}">Run history</a></div>
+<h2>{{.Name}}</h2>
+<p class="muted">{{.Target}}</p>
+{{if gt (len .Summary) 360}}<p>{{intro .Summary}}</p>
+<details><summary>Full scope and prerequisites</summary><p>{{.Summary}}</p></details>
+{{else}}<p>{{.Summary}}</p>{{end}}
+<div class="infra-links">
+{{if .Runbook}}{{with infraFile $.Infra.Revision .Runbook}}<a class="nk-link" href="{{.}}">Runbook ↗</a>{{else}}<code>{{.Runbook}}</code>{{end}}{{end}}
+<details><summary>Sources ({{len .Sources}})</summary>{{range .Sources}}<p>{{$file := .}}{{with infraFile $.Infra.Revision .}}<a class="nk-link" href="{{.}}"><code>{{$file}}</code></a>{{else}}<code>{{.}}</code>{{end}}</p>{{end}}</details>
+</div>
+{{if $.Infra.Action}}
+<nav class="infra-modes" aria-label="Run mode">{{range .Steps}}<a href="/operations/infra?tab=run&select={{$.Infra.Action.Name}}&mode={{.Mode}}#selection" {{if and $.Infra.Step (eq $.Infra.Step.Mode .Mode)}}aria-current="page"{{end}}>{{.Mode}}</a>{{end}}</nav>
+{{with $.Infra.Step}}
+{{if .Blocked}}<p class="nk-alert nk-alert--warning">{{.Blocked}}</p>
+{{else if not $.Infra.Stale}}
+<form class="infra-fields desktop-action" method="post" action="/operations/infra/review">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+<input type="hidden" name="revision" value="{{$.Infra.Revision}}">
+<input type="hidden" name="name" value="{{$.Infra.Action.Name}}">
+<input type="hidden" name="mode" value="{{.Mode}}">
+{{range $.Infra.Inputs}}
+<label class="nk-label" for="{{.Name}}">{{.Prompt}}</label>
+{{if .Host}}<select class="nk-input" id="{{.Name}}" name="{{.Name}}" required>
+<option value="">Select a host</option>{{range .Options}}<option>{{.}}</option>{{end}}</select>
+{{else}}<input class="nk-input" id="{{.Name}}" name="{{.Name}}" required autocomplete="off">{{end}}
+{{end}}
+<button class="nk-btn nk-btn--primary" type="submit">Review {{.Mode}}</button>
+<span class="nk-helper">Check the scope before running on {{$.Infra.Controller}}.</span>
+</form>
+<p class="mobile-only">Use the desktop view to submit work.</p>
+{{end}}
+{{template "cli" (infraCommand $.Infra.Action.Name .Mode)}}
+{{else}}<p>Choose a declared mode or follow the runbook.</p>{{end}}
+{{else}}
+<div class="infra-links">
+{{range .Steps}}<a class="nk-btn nk-btn--secondary nk-btn--sm" href="/operations/infra?tab=run&select={{$op.Name}}&mode={{.Mode}}#selection">{{.Mode}}{{if .Blocked}} · CLI{{end}}</a>{{end}}
+</div>{{end}}
+</article>
+{{else}}{{if ne .Tab "automations"}}<p class="empty-line">No catalog operation references this file.</p>{{end}}{{end}}
+{{end}}
+</section></div>
+{{end}}
+{{end}}
+{{end}}

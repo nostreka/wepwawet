@@ -1,0 +1,85 @@
+{{define "page"}}<!DOCTYPE html>
+<html lang="en" data-brand="master" data-density="compact">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} — Wepwawet</title>
+{{range .Stylesheets}}<link rel="stylesheet" href="{{.}}">
+{{end}}<link rel="stylesheet" href="/session/auth.css">
+{{if .CSRF}}<meta name="csrf-token" content="{{.CSRF}}">{{end}}
+<script src="/session/webauthn.js"></script>
+</head>
+<body class="owner-auth" data-flow="{{.Flow}}" data-next="{{.Next}}">
+<main>
+{{template "body" .}}
+<p class="problem" id="owner-problem" hidden></p>
+</main>
+</body>
+</html>{{end}}
+
+{{define "lockup"}}<span class="nk-lockup"><span class="nk-lockup__symbol owner-symbol" aria-hidden="true"></span><span class="nk-wordmark">Nostreka</span></span>{{end}}
+
+{{define "login"}}
+<div class="nk-card center">
+  {{template "lockup" .}}
+  <p class="nk-section-label lead">wepwawet</p>
+  <h1>{{.Title}}</h1>
+  <p class="muted">Sign in with the owner passkey{{if .NextLabel}} to continue to <code>{{.NextLabel}}</code>{{end}}.</p>
+  <p><button class="nk-btn nk-btn--primary nk-btn--lg nk-btn--block" id="owner-login" type="button">Sign in with a passkey</button></p>
+  <p class="cap note">No password exists. If every passkey is lost, recovery is a root-only procedure on the Wepwawet host (<code>wepwawet owner recover --confirm owner</code>); it cannot be done from a browser.</p>
+</div>
+{{end}}
+
+{{define "enroll"}}
+<div class="nk-card center">
+  {{template "lockup" .}}
+  <p class="nk-section-label lead">wepwawet</p>
+  <h1>{{.Title}}</h1>
+  <p class="muted">{{.Notice}}</p>
+  <div class="nk-field field">
+    <label class="nk-label" for="owner-label">Name this passkey</label>
+    <input class="nk-input" id="owner-label" maxlength="60" placeholder="passkey">
+  </div>
+  <p><button class="nk-btn nk-btn--primary nk-btn--lg nk-btn--block" id="owner-enroll" type="button">Create passkey</button></p>
+  <p class="cap note">The private key is managed by your authenticator. Nothing is registered until the authenticator confirms.</p>
+</div>
+{{end}}
+
+{{define "passkeys"}}
+<div class="nk-card wide">
+  <h1 class="nk-section-label">Owner passkeys</h1>
+  <p class="muted">This session expires {{.ExpiresAt}}.</p>
+  <ul class="passkeys">
+  {{range .Passkeys}}
+    <li>
+      <span><strong>{{.Label}}</strong><br><span class="cap">added {{.CreatedAt}}{{if .LastUsedAt}} · last used {{.LastUsedAt}}{{end}}</span></span>
+      <form method="post" action="/session/passkeys/remove">
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        <input type="hidden" name="credential_id" value="{{.CredentialID}}">
+        <button class="nk-btn nk-btn--secondary" type="submit">Remove</button>
+      </form>
+    </li>
+  {{end}}
+  </ul>
+  <div class="nk-field field">
+    <label class="nk-label" for="owner-label">Name a new passkey</label>
+    <input class="nk-input" id="owner-label" maxlength="60" placeholder="passkey">
+  </div>
+  <p><button class="nk-btn nk-btn--primary" id="owner-enroll" type="button">Add a passkey</button></p>
+  <form method="post" action="/session/logout">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <button class="nk-btn nk-btn--secondary" type="submit">Sign out</button>
+  </form>
+  <p class="note"><a class="nk-link" href="/">Back to the cockpit</a></p>
+</div>
+{{end}}
+
+{{define "refused"}}
+<div class="nk-card center">
+  {{template "lockup" .}}
+  <p class="nk-section-label lead">wepwawet</p>
+  <h1>{{.Title}}</h1>
+  <p class="muted">{{.Notice}}</p>
+  <p class="cap">Run <code>wepwawet owner enroll-authorize</code> on the control plane host to issue a fresh enrollment link.</p>
+</div>
+{{end}}

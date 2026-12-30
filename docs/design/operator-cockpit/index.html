@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wepwawet — operator cockpit design prototype</title>
+<!-- PRESERVED DESIGN PROTOTYPE on the Nostreka Design System (nostreka/brand afd62b3, vendored under ./brand).
+     Static mock data; the governing product behavior lives in Nostreka Work.
+     Screens: #attention #attention-clear #fleet #unit #operation #review #review-stale #approval #approval-declined #signin
+     ?variant=strip|narrative switches the state-story layout · ?theme=dark switches theme. -->
+<link rel="stylesheet" href="brand/design-system/styles.css">
+<style>
+/* Cockpit layer: layout and the few cockpit-specific patterns. Reads tokens only. */
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font:var(--nk-weight-regular) var(--nk-text-body)/var(--nk-leading-normal) var(--nk-font-ui)}
+[data-screen]{display:none}[data-screen].on{display:block}
+main{max-width:1280px;margin:0 auto;padding:var(--nk-space-5) var(--nk-space-5) var(--nk-space-20)}
+p{margin:0 0 var(--nk-space-2)}
+.muted{color:var(--text-secondary)}.sm{font-size:var(--nk-text-ui-sm)}.cap{font-size:var(--nk-text-caption);color:var(--text-secondary)}
+.mono{font-family:var(--nk-font-mono);font-size:var(--nk-text-mono)}
+code{font-family:var(--nk-font-mono);font-size:var(--nk-text-mono)}
+.ico{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;flex:none}
+
+/* shell */
+.top{background:var(--surface-card);border-bottom:1px solid var(--border-default);position:sticky;top:0;z-index:5}
+.top .in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:var(--nk-space-4);padding:0 var(--nk-space-5);height:56px}
+.tool{display:flex;align-items:center;gap:var(--nk-space-3)}
+.tool .nk-lockup{font-size:16px}
+.tool .nk-divider--vertical{height:18px}
+.nav{display:flex;gap:2px;align-self:stretch}
+.nav .nk-tab{display:inline-flex;align-items:center;gap:6px;padding:0 10px;margin:0}
+.nav .nk-tab[aria-selected=true]{border-bottom-color:var(--accent)}
+.search{flex:1;max-width:380px;margin-left:auto}
+.stamp{display:inline-flex;align-items:center;gap:6px;font:var(--nk-weight-medium) var(--nk-text-mono-sm)/1 var(--nk-font-mono);letter-spacing:.04em;color:var(--text-secondary);white-space:nowrap}
+.stamp .nk-badge__dot{background:var(--status-success)}
+.stamp.off .nk-badge__dot{background:var(--status-error)}
+.who{font-size:var(--nk-text-ui-sm);color:var(--text-secondary);white-space:nowrap}
+
+/* section heads */
+.sec{display:flex;align-items:baseline;gap:var(--nk-space-3);margin:var(--nk-space-6) 0 var(--nk-space-2)}
+.sec .n{font:var(--nk-weight-regular) var(--nk-text-mono-sm)/1 var(--nk-font-mono);color:var(--text-muted)}
+
+/* identity + freshness patterns */
+.id{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 2px 0 8px;border-radius:var(--nk-radius-xs);background:var(--surface-sunken);border:1px solid var(--border-default);font:var(--nk-weight-regular) var(--nk-text-mono)/1 var(--nk-font-mono);color:var(--text-primary);white-space:nowrap;vertical-align:middle}
+.id button{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:0;border-radius:var(--nk-radius-xs);background:transparent;color:var(--text-muted);cursor:pointer;padding:0}
+.id button:hover{background:var(--surface-hover);color:var(--text-primary)}
+.id button:focus-visible{outline:var(--focus-ring);outline-offset:var(--focus-ring-offset)}
+.fresh{display:inline-flex;align-items:center;gap:5px;font:var(--nk-weight-regular) var(--nk-text-mono-sm)/1 var(--nk-font-mono);color:var(--text-secondary);white-space:nowrap}
+.fresh.stale{color:var(--status-warning)}
+.fresh.never{font-style:italic}
+.fresh.unavail{color:var(--status-error)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:var(--nk-text-ui-sm);color:var(--text-secondary);margin-top:var(--nk-space-2)}
+
+/* attention cards */
+.stack>*+*{margin-top:var(--nk-space-2)}
+.attn{display:flex;gap:var(--nk-space-4);align-items:flex-start}
+.attn .body{flex:1;min-width:0}
+.attn .head{display:flex;align-items:center;gap:var(--nk-space-2);flex-wrap:wrap}
+.attn .why{font:var(--nk-weight-semibold) var(--nk-text-body)/1.35 var(--nk-font-brand);letter-spacing:-0.01em}
+.attn .act{margin-left:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-end;align-self:center}
+details.more summary{cursor:pointer;color:var(--text-secondary);font-size:var(--nk-text-ui-sm);margin-top:var(--nk-space-2)}
+details.more ul{margin:6px 0 0;padding-left:18px;font-size:var(--nk-text-ui)}
+.counts{display:flex;gap:var(--nk-space-8);justify-content:center;flex-wrap:wrap;margin-top:var(--nk-space-4)}
+.counts b{display:block;font:var(--nk-weight-semibold) var(--nk-text-h2)/1.2 var(--nk-font-brand);color:var(--text-primary)}
+
+/* subject page */
+.ident{display:flex;flex-wrap:wrap;gap:var(--nk-space-2) var(--nk-space-3);align-items:center}
+.two{display:grid;grid-template-columns:1fr 300px;gap:var(--nk-space-5);align-items:start}
+.rail .nk-card{padding:var(--nk-space-4)}
+.rail .nk-card+.nk-card{margin-top:var(--nk-space-3)}
+.actions .nk-btn{width:100%;justify-content:flex-start;text-align:left;white-space:normal;height:auto;min-height:var(--control-height);padding-top:6px;padding-bottom:6px}
+.actions .nk-helper{margin:4px 0 10px 2px}
+.jump{display:flex;gap:var(--nk-space-4);margin-top:var(--nk-space-2)}
+
+/* state story — strip */
+.layers{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--border-default);border-radius:var(--card-radius);background:var(--surface-card);overflow:hidden}
+.layer{padding:var(--nk-space-3) var(--nk-space-4);border-right:1px solid var(--border-subtle);position:relative;min-height:120px}
+.layer:last-child{border-right:0}
+.layer .head{font:var(--nk-weight-semibold) var(--nk-text-h3)/1.3 var(--nk-font-brand);margin:6px 0 4px}
+.layer .head.mono{font-family:var(--nk-font-mono);font-weight:var(--nk-weight-medium)}
+.layer .sub{font-size:var(--nk-text-ui-sm);color:var(--text-secondary);line-height:1.45}
+.layer.first{background:var(--status-error-surface)}
+.layer.first .nk-badge{position:absolute;top:8px;right:8px}
+.layer.none{background:var(--surface-sunken)}
+.layer .arrow{position:absolute;right:-7px;top:12px;width:14px;height:14px;color:var(--text-muted);background:var(--surface-card);z-index:1}
+.layer.first .arrow{background:var(--status-error-surface)}
+.layer.none .arrow{background:var(--surface-sunken)}
+.layer:last-child .arrow{display:none}
+.reading{margin-top:var(--nk-space-3);font-size:var(--nk-text-body-sm)}
+/* state story — narrative */
+.narr{border-left:2px solid var(--border-strong);margin-left:7px;padding-left:20px}
+.narr .step{position:relative;padding-bottom:var(--nk-space-4)}
+.narr .step:before{content:"";position:absolute;left:-27px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--surface-card);border:2px solid var(--border-strong)}
+.narr .step.first:before{background:var(--status-error);border-color:var(--status-error)}
+.narr .step.none:before{border-style:dashed}
+.narr .head{font:var(--nk-weight-semibold) var(--nk-text-h3)/1.3 var(--nk-font-brand);margin:2px 0}
+.narr .step.first .head{color:var(--status-error)}
+.narr .sub{font-size:var(--nk-text-ui-sm);color:var(--text-secondary)}
+body[data-variant=strip] .v-narr{display:none}
+body[data-variant=narrative] .v-strip{display:none}
+
+/* problems */
+.problem .ph{display:flex;align-items:center;gap:var(--nk-space-2);flex-wrap:wrap;margin-bottom:4px}
+.problem .nk-h3{margin:0}
+.facts{font-family:var(--nk-font-mono);font-size:var(--nk-text-mono-sm);color:var(--text-secondary);margin:var(--nk-space-2) 0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.problem .foot{display:flex;align-items:center;gap:var(--nk-space-3);flex-wrap:wrap}
+.problem .foot .nk-btn{margin-left:auto}
+
+/* operation */
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:18px 1fr max-content;gap:var(--nk-space-3);padding:var(--nk-space-2) 0;border-bottom:1px solid var(--border-subtle);align-items:center}
+.steps li:last-child{border-bottom:0}
+.steps .s{display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center}
+.steps .s.done{color:var(--status-success)}.steps .s.fail{color:var(--status-error)}.steps .s.run{color:var(--status-info)}.steps .s.wait{color:var(--text-muted)}
+.readback{display:flex;gap:var(--nk-space-8);flex-wrap:wrap}
+.readback b{display:block;font:var(--nk-weight-semibold) var(--nk-text-body)/1.3 var(--nk-font-brand)}
+
+/* review */
+.rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--nk-space-5);flex-wrap:wrap}
+.changes .nk-h3 span{font-weight:var(--nk-weight-regular);color:var(--text-secondary)}
+.confirm{display:flex;gap:var(--nk-space-3);align-items:center;justify-content:flex-end;margin-top:var(--nk-space-4);padding-top:var(--nk-space-4);border-top:1px solid var(--border-default);flex-wrap:wrap}
+.confirm .cap{margin-right:auto;max-width:520px}
+
+/* approval + sign-in (shell-less) */
+.phone .top .nav,.phone .top .search,.phone .top .who{display:none}
+.phone main{max-width:520px}
+.verdict{display:grid;grid-template-columns:1fr 1fr;gap:var(--nk-space-3);margin-top:var(--nk-space-4)}
+.verdict .nk-btn{white-space:normal;height:auto;min-height:var(--control-height-lg);padding:8px 10px;line-height:1.25}
+.valid{display:flex;align-items:center;gap:var(--nk-space-2);font-size:var(--nk-text-ui);margin-top:var(--nk-space-3)}
+.center{max-width:420px;margin:var(--nk-space-16) auto 0;text-align:center}
+.center .nk-lockup{font-size:24px;margin-bottom:var(--nk-space-5)}
+
+/* prototype switcher (not product) */
+.proto{position:fixed;right:14px;bottom:14px;z-index:9;background:var(--surface-inverse);color:var(--text-on-inverse);border-radius:var(--nk-radius-md);padding:8px 10px;font-size:11.5px;max-width:360px;box-shadow:var(--elevation-3)}
+.proto a{color:inherit;background:rgba(255,255,255,.12);border-radius:4px;padding:2px 7px;margin:2px 3px 2px 0;font-size:11px;text-decoration:none;display:inline-block}
+.proto a.cur{background:var(--text-on-inverse);color:var(--surface-inverse)}
+[data-theme=dark] .proto a.cur{background:var(--nk-ink);color:var(--nk-text-on-dark)}
+.proto .r{display:block;margin-top:4px}
+
+.mobile-only{display:none}
+@media (max-width:720px){
+  .top .in{height:auto;flex-wrap:wrap;gap:var(--nk-space-2) var(--nk-space-3);padding:var(--nk-space-2) var(--nk-space-3)}
+  .nav{width:100%;order:3;border-top:1px solid var(--border-subtle);margin:0 calc(-1 * var(--nk-space-3));padding:0 var(--nk-space-3)}
+  .nav .nk-tab{padding:8px 4px;margin-right:12px}
+  .stamp{margin-left:auto}.search,.who{display:none}
+  main{padding:var(--nk-space-4) var(--nk-space-3) var(--nk-space-24)}
+  .two{grid-template-columns:1fr}
+  .layers{grid-template-columns:1fr}.layer{border-right:0;border-bottom:1px solid var(--border-subtle);min-height:0}.layer:last-child{border-bottom:0}.layer .arrow{display:none}
+  .attn{flex-direction:column}.attn .act{margin-left:0;align-self:stretch;align-items:stretch}
+  .id,.fresh,.nk-badge{white-space:normal}.id{word-break:break-all;height:auto;padding-top:2px;padding-bottom:2px}
+  .facts span{display:block}code,.mono{overflow-wrap:anywhere}
+  .ident .nk-h1,.rhead .nk-h1{overflow-wrap:anywhere}
+  .center{margin-top:var(--nk-space-8)}
+  table.dense{display:none}.mobile-only{display:block}
+}
+</style>
+</head>
+<body data-density="compact" data-variant="strip">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Lucide icons (2 px stroke) -->
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <!-- Nostreka master mark, geometry frozen (assets/symbol.svg) -->
+  <!-- small-size cut (assets/symbol-cut.svg) for the chrome lockup, whose symbol renders below 24 px -->
+  <symbol id="nk-symbol-cut" viewBox="0 0 1024 1024"><path d="M512 132 L892 512 L512 892 L132 512 Z M512 330 L694 512 L512 694 L330 512 Z" fill="currentColor" fill-rule="evenodd"/></symbol>
+  <symbol id="nk-symbol" viewBox="0 0 1024 1024"><path d="M512 132 L892 512 L512 892 L132 512 Z M512 369 L655 512 L512 655 L369 512 Z" fill="currentColor" fill-rule="evenodd"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="in">
+    <div class="tool">
+      <span class="nk-lockup nk-lockup--utility"><svg class="nk-lockup__symbol"><use href="#nk-symbol-cut"/></svg><span class="nk-wordmark">Nostreka</span></span>
+      <hr class="nk-divider nk-divider--vertical">
+      <span class="nk-section-label">wepwawet</span>
+    </div>
+    <nav class="nav" aria-label="Destinations">
+      <a class="nk-tab" data-nav="attention" href="#attention">Attention <span class="nk-badge nk-badge--error">3</span><span class="nk-badge nk-badge--solid">1</span></a>
+      <a class="nk-tab" data-nav="fleet" href="#fleet">Fleet</a>
+      <a class="nk-tab" data-nav="operations" href="#operation">Operations <span class="nk-badge nk-badge--info">2</span></a>
+    </nav>
+    <div class="search"><input class="nk-input" placeholder="Search name, identity, route host, operation ID" aria-label="Search"></div>
+    <span class="stamp" id="stamp"><span class="nk-badge__dot"></span><span>updated 12 s ago</span></span>
+    <span class="who">jamie · passkey</span>
+  </div>
+</header>
+
+<!-- ================================================================ ATTENTION -->
+<main data-screen="attention">
+  <h1 class="nk-h1">Attention</h1>
+  <p class="muted">4 items need a decision or forward action. 2 operations in progress. Observed scope: 3 targets, 2 executors, 5 deployments, 9 units. <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>fleet readback 14:32:07 (12 s ago)</span></p>
+
+  <div class="sec"><span class="nk-section-label">Approval required</span><span class="n">1</span></div>
+  <div class="stack">
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--solid">approval</span><span class="why">Owner approval requested to purge unit api of deployment nostreka-kata</span></div>
+        <p class="sm muted" style="margin-top:4px">Initiated by <b>CLI · jamie-ai-agent</b> 14 min ago. Purge removes the retired unit's containers, volumes and owned secrets on target <code>hazel</code>. Irreversible.</p>
+        <div class="meta">
+          <span class="nk-badge nk-badge--neutral">unit</span><span class="id">nostreka-kata / api<button title="Copy unit/api"><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>first disagreeing layer: <b>none — awaiting decision</b></span>
+          <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>requested 14:18:02 · valid, facts unchanged</span>
+          <span class="id">op 7c1e…9a40<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+        </div>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--primary" href="#approval">Review approval</a></div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="nk-section-label">Failed or blocked</span><span class="n">1 operation · 1 unit</span></div>
+  <div class="stack">
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--error"><span class="nk-badge__dot"></span>failed</span><span class="why">Activation of unit web failed on target hazel; the unit is not live at its desired revision</span></div>
+        <p class="sm muted" style="margin-top:4px">Step <code>compose.up</code> failed: image pull for <code>web</code> was denied by the registry. Live revision was cleared because containers may have changed.</p>
+        <div class="meta">
+          <span class="nk-badge nk-badge--neutral">unit</span><span class="id">nostreka-seszat / web<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>first disagreeing layer: <b>operation</b></span>
+          <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>failed 14:12:40 (20 min ago)</span>
+          <span class="id">op 3f9a…c21d<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span class="id">operation_failed<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+        </div>
+        <details class="more"><summary>Also affected: 2 subjects</summary><ul><li>route <code>seszat.example.com</code> — availability unchanged; serving the previous containers is not guaranteed</li><li>publication <code>web/api.grpc</code></li></ul></details>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--primary" href="#unit">Inspect unit</a><a class="nk-link nk-link--muted sm" href="#operation">Open operation</a></div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="nk-section-label">Degraded or stale</span><span class="n">2</span></div>
+  <div class="stack">
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--warning"><span class="nk-badge__dot"></span>degraded</span><span class="why">Unit worker of nostreka-kata reports degraded health: service worker is restarting</span></div>
+        <p class="sm muted" style="margin-top:4px">Live revision is unchanged (<code>e4f5a6b</code>, activated 2 days ago). This is a runtime observation, not a failed operation.</p>
+        <div class="meta">
+          <span class="nk-badge nk-badge--neutral">unit</span><span class="id">nostreka-kata / worker<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>first disagreeing layer: <b>observed</b></span>
+          <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>observed 14:31:55 (24 s ago)</span>
+          <span class="id">current_health_degraded<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+        </div>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--secondary" href="#unit">Inspect unit</a></div>
+    </div>
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--warning"><span class="nk-badge__dot"></span>stale</span><span class="why">Target hawthorn has not reported for 41 minutes; its 3 units are stale, not known unhealthy</span></div>
+        <p class="sm muted" style="margin-top:4px">Last heartbeat 13:51:10. Certificate valid until 2026-09-12. Units keep their last live revision; readback is unavailable until the target reconnects.</p>
+        <div class="meta">
+          <span class="nk-badge nk-badge--neutral">target</span><span class="id">hawthorn<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>first disagreeing layer: <b>observed</b></span>
+          <span class="fresh stale"><svg class="ico"><use href="#i-clock"/></svg>stale · last seen 13:51:10 (41 min ago)</span>
+          <span class="id">current_health_stale<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+        </div>
+        <details class="more"><summary>Affected units: 3</summary><ul><li>nostreka-vault / sync</li><li>nostreka-vault / web</li><li>nostreka-homepage / web</li></ul></details>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--secondary" href="#fleet">Inspect target</a></div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="nk-section-label">In progress</span><span class="n">2 · context, not problems</span></div>
+  <div class="stack">
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--info"><span class="nk-spinner"></span>running</span><span class="why">Activating unit sync of nostreka-vault at desired 91c0de2</span></div>
+        <div class="meta">
+          <span>step 3 of 5 · <code>compose.up</code></span>
+          <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>started 14:30:12 · updated 8 s ago</span>
+          <span class="id">op b81d…e07f<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>initiated by <b>UI · jamie</b></span>
+        </div>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--secondary" href="#operation">Follow operation</a></div>
+    </div>
+    <div class="nk-card attn">
+      <div class="body">
+        <div class="head"><span class="nk-badge nk-badge--info">queued</span><span class="why">Scheduled backup run for nostreka-kata / db</span></div>
+        <div class="meta">
+          <span>waiting for target <code>hazel</code> to poll</span>
+          <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>queued 14:32:00 (7 s ago)</span>
+          <span class="id">op 5a02…1bc3<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+          <span>initiated by <b>scheduler</b></span>
+        </div>
+      </div>
+      <div class="act"><a class="nk-btn nk-btn--secondary" href="#operation">Follow operation</a></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================ ATTENTION · all clear -->
+<main data-screen="attention-clear">
+  <h1 class="nk-h1">Attention</h1>
+  <div class="nk-card" style="margin-top:var(--nk-space-3)">
+    <div class="nk-empty">
+      <svg class="nk-empty__icon" width="28" height="28"><use href="#nk-symbol"/></svg>
+      <div class="nk-empty__title">Nothing currently needs you</div>
+      <p class="nk-empty__desc">Wepwawet has no actionable diagnostics and no pending approvals in the observed scope. This is a statement about Wepwawet's own readback, not about every external dependency.</p>
+      <div class="counts">
+        <div><b>3</b><span class="cap">targets reporting</span></div>
+        <div><b>2</b><span class="cap">executors reporting</span></div>
+        <div><b>5</b><span class="cap">deployments</span></div>
+        <div><b>9</b><span class="cap">units live at desired</span></div>
+        <div><b>0</b><span class="cap">operations running</span></div>
+      </div>
+      <span class="fresh" style="margin-top:var(--nk-space-3)"><svg class="ico"><use href="#i-clock"/></svg>fleet readback 14:32:07 (12 s ago) · oldest target heartbeat 47 s ago</span>
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================ FLEET -->
+<main data-screen="fleet">
+  <h1 class="nk-h1">Fleet</h1>
+  <div style="display:flex;gap:var(--nk-space-2);align-items:center;flex-wrap:wrap;margin:var(--nk-space-3) 0 var(--nk-space-4)">
+    <div class="nk-tabs" style="border:0"><button class="nk-tab" aria-selected="true">Deployments</button><button class="nk-tab">Targets</button><button class="nk-tab">Platform</button></div>
+    <span class="nk-section-label" style="margin-left:var(--nk-space-3)">filter</span>
+    <span class="nk-tag nk-tag--plain">lifecycle: active</span><span class="nk-tag nk-tag--plain">has problem</span><span class="nk-tag nk-tag--plain">operation: any</span><span class="nk-tag nk-tag--plain">observed: any</span>
+  </div>
+  <div class="nk-panel">
+    <table class="nk-table nk-table--hover dense">
+      <thead><tr><th>Deployment</th><th>Units</th><th>Desired / live</th><th>Observed</th><th>Operations</th><th>Attention</th></tr></thead>
+      <tbody>
+        <tr onclick="location.hash='unit'" style="cursor:pointer"><td><b>nostreka-seszat</b><br><span class="id">deployment/nostreka-seszat<button><svg class="ico"><use href="#i-copy"/></svg></button></span></td><td>web, worker, db<br><span class="cap">target hazel</span></td><td>desired <code>a1b2c3d</code><br><span class="nk-badge nk-badge--error">web not live</span> <span class="cap">2 live</span></td><td><span class="fresh">14:31:58</span><br><span class="nk-badge nk-badge--success">2 healthy</span> <span class="nk-badge nk-badge--neutral">1 no readback</span></td><td><span class="nk-badge nk-badge--error">1 failed</span></td><td><span class="nk-badge nk-badge--error">1</span></td></tr>
+        <tr><td><b>nostreka-kata</b><br><span class="id">deployment/nostreka-kata<button><svg class="ico"><use href="#i-copy"/></svg></button></span></td><td>api <span class="nk-badge nk-badge--neutral">retired</span>, worker, db<br><span class="cap">target hazel</span></td><td>desired <code>7d2e0f1</code><br><span class="nk-badge nk-badge--success">live agrees</span></td><td><span class="fresh">14:31:55</span><br><span class="nk-badge nk-badge--warning">1 degraded</span> <span class="nk-badge nk-badge--success">1 healthy</span></td><td><span class="nk-badge nk-badge--solid">1 awaiting approval</span> <span class="nk-badge nk-badge--info">1 queued</span></td><td><span class="nk-badge nk-badge--solid">1</span> <span class="nk-badge nk-badge--warning">1</span></td></tr>
+        <tr><td><b>nostreka-vault</b><br><span class="id">deployment/nostreka-vault<button><svg class="ico"><use href="#i-copy"/></svg></button></span></td><td>sync, web<br><span class="cap">target hawthorn</span></td><td>desired <code>91c0de2</code><br><span class="nk-badge nk-badge--info">sync activating</span> <span class="cap">web live</span></td><td><span class="fresh stale">stale · 13:51:10</span><br><span class="nk-badge nk-badge--warning">2 stale</span></td><td><span class="nk-badge nk-badge--info">1 running</span></td><td><span class="nk-badge nk-badge--warning">1</span></td></tr>
+        <tr><td><b>nostreka-homepage</b><br><span class="id">deployment/nostreka-homepage<button><svg class="ico"><use href="#i-copy"/></svg></button></span></td><td>web<br><span class="cap">target hawthorn</span></td><td>desired <code>0be77aa</code><br><span class="nk-badge nk-badge--success">live agrees</span></td><td><span class="fresh stale">stale · 13:51:10</span><br><span class="nk-badge nk-badge--warning">1 stale</span></td><td><span class="cap">none</span></td><td></td></tr>
+        <tr><td><b>nostreka-wepwawet</b><br><span class="id">deployment/nostreka-wepwawet<button><svg class="ico"><use href="#i-copy"/></svg></button></span></td><td>server<br><span class="cap">target hermes</span></td><td>desired <code>b128613</code><br><span class="nk-badge nk-badge--success">live agrees</span></td><td><span class="fresh">14:32:01</span><br><span class="nk-badge nk-badge--success">1 healthy</span></td><td><span class="cap">none</span></td><td></td></tr>
+      </tbody>
+    </table>
+    <div class="mobile-only nk-panel__body"><p class="muted">Fleet tables are a desktop surface. Search a subject or open it from Attention.</p></div>
+  </div>
+  <p class="cap" style="margin-top:var(--nk-space-2)">Columns are separate facts on purpose: desired/live agreement, current observation and operation state are never folded into one status.</p>
+</main>
+
+<!-- ================================================================ UNIT SUBJECT PAGE -->
+<main data-screen="unit">
+  <nav class="nk-breadcrumbs" aria-label="Breadcrumb"><a href="#fleet">Fleet</a><span class="nk-breadcrumbs__sep">/</span><a href="#fleet">nostreka-seszat</a><span class="nk-breadcrumbs__sep">/</span><span aria-current="page">web</span><span class="cap" style="margin-left:var(--nk-space-3)">from <a class="nk-link nk-link--muted" href="#attention">Attention</a></span></nav>
+  <div class="ident" style="margin-top:var(--nk-space-3)">
+    <span class="nk-badge nk-badge--neutral">unit</span>
+    <h1 class="nk-h1" style="margin:0">web</h1>
+    <span class="muted">of deployment <a class="nk-link" href="#fleet">nostreka-seszat</a> · placed on target <a class="nk-link" href="#fleet">hazel</a></span>
+    <span class="nk-badge nk-badge--success">active</span>
+    <span class="id">unit/web<button title="Copy exact identity"><svg class="ico"><use href="#i-copy"/></svg></button></span>
+    <span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>last observed 14:31:58 (21 s ago)</span>
+  </div>
+  <div class="jump sm"><a class="nk-link nk-link--muted" href="#unit">State</a><a class="nk-link nk-link--muted" href="#unit">Problems (1)</a><a class="nk-link nk-link--muted" href="#unit">Relationships</a><a class="nk-link nk-link--muted" href="#unit">History</a></div>
+
+  <div class="two">
+    <div>
+      <div class="sec"><span class="nk-section-label">State story</span></div>
+      <div class="v-strip">
+        <div class="layers">
+          <div class="layer"><span class="nk-section-label">Desired</span><svg class="ico arrow"><use href="#i-right"/></svg><div class="head mono">a1b2c3d</div><div class="sub">revision accepted 14:05:31<br>document sha <code>9f3c…</code><br>state <b>active</b> · target <b>hazel</b></div></div>
+          <div class="layer first"><span class="nk-section-label">Operation</span><span class="nk-badge nk-badge--error">first disagreeing layer</span><svg class="ico arrow"><use href="#i-right"/></svg><div class="head">Activation failed</div><div class="sub"><code>unit.activate</code> at <code>a1b2c3d</code><br>failed 14:12:40 at step <code>compose.up</code><br><a class="nk-link" href="#operation">op 3f9a…c21d</a></div></div>
+          <div class="layer none"><span class="nk-section-label">Live</span><svg class="ico arrow"><use href="#i-right"/></svg><div class="head muted">none</div><div class="sub">cleared by the failed activation — containers may have changed<br>previous live <code>e4f5a6b</code> (until 14:12)</div></div>
+          <div class="layer none"><span class="nk-section-label">Observed</span><div class="head muted">no readback</div><div class="sub">health is reported only for a live unit<br>target hazel reporting, last seen 14:31:58</div></div>
+        </div>
+      </div>
+      <div class="v-narr">
+        <div class="narr">
+          <div class="step"><span class="nk-section-label">Desired</span><div class="head mono">a1b2c3d</div><div class="sub">Revision accepted 14:05:31 · document sha <code>9f3c…</code> · state active · target hazel</div></div>
+          <div class="step first"><span class="nk-section-label">Operation — first disagreeing layer</span><div class="head">Activation failed</div><div class="sub"><code>unit.activate</code> at <code>a1b2c3d</code> failed 14:12:40 at step <code>compose.up</code> · <a class="nk-link" href="#operation">op 3f9a…c21d</a></div></div>
+          <div class="step none"><span class="nk-section-label">Live</span><div class="head muted">No live revision</div><div class="sub">Cleared by the failed activation because containers may have changed. Previous live <code>e4f5a6b</code> until 14:12.</div></div>
+          <div class="step none"><span class="nk-section-label">Observed</span><div class="head muted">No health readback</div><div class="sub">Health is reported only for a live unit. Target hazel is reporting (last seen 14:31:58).</div></div>
+        </div>
+      </div>
+      <p class="reading"><b>Reading:</b> desired is ahead of live because the activation failed; nothing here is a runtime health problem yet. Forward fix: correct the registry pull grant, then activate again at <code>a1b2c3d</code>.</p>
+
+      <div class="sec"><span class="nk-section-label">Problems</span><span class="n">2</span></div>
+      <div class="stack">
+        <div class="nk-card problem">
+          <div class="ph"><span class="nk-badge nk-badge--error"><span class="nk-badge__dot"></span>failed</span><h3 class="nk-h3">Activation failed: image pull denied for service <code>web</code></h3></div>
+          <p class="sm">Target hazel could not pull <code>git.example.com/nostreka/seszat/web@sha256:4c1e…</code>. The registry pull grant for this deployment was rotated at 13:58 and the target has not re-authenticated. This is the reason the unit is not live.</p>
+          <div class="facts"><span>operation_id=3f9a…c21d</span><span>operation_type=unit.activate</span><span>target=hazel</span><span>failed_at=14:12:40</span></div>
+          <div class="foot"><span class="id">operation_failed<button><svg class="ico"><use href="#i-copy"/></svg></button></span><span class="cap">Next step: open the operation for the exact failure, then re-activate once the pull grant is proven.</span><a class="nk-btn nk-btn--secondary nk-btn--sm" href="#operation">Open operation</a></div>
+        </div>
+        <div class="nk-card problem">
+          <div class="ph"><span class="nk-badge nk-badge--warning">not live</span><h3 class="nk-h3">Unit is not live at desired revision <code>a1b2c3d</code></h3></div>
+          <p class="sm muted">Explained by the failed operation above; listed for completeness of the subject's diagnostics.</p>
+          <div class="facts"><span>desired_sha=a1b2c3d…</span></div>
+          <span class="id">unit_not_live<button><svg class="ico"><use href="#i-copy"/></svg></button></span>
+        </div>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Relationships</span></div>
+      <div class="nk-panel"><table class="nk-table">
+        <tr><th style="width:160px">Parent</th><td><span class="nk-badge nk-badge--neutral">deployment</span> <a class="nk-link" href="#fleet">nostreka-seszat</a></td></tr>
+        <tr><th>Placement</th><td><span class="nk-badge nk-badge--neutral">target</span> <a class="nk-link" href="#fleet">hazel</a> <span class="fresh">last seen 21 s ago</span></td></tr>
+        <tr><th>Routes</th><td><span class="nk-badge nk-badge--neutral">route</span> <a class="nk-link" href="#unit">seszat.example.com</a> <span class="nk-badge nk-badge--success">public · TLS ok</span> <span class="nk-badge nk-badge--neutral">availability: last ready 14:31 (pre-failure containers)</span></td></tr>
+        <tr><th>Publications</th><td><span class="nk-badge nk-badge--neutral">publication</span> <a class="nk-link" href="#unit">web/api.grpc</a> <span class="cap">h2c · listener hazel:7443</span></td></tr>
+        <tr><th>Secrets</th><td><span class="nk-badge nk-badge--neutral">secret</span> <a class="nk-link" href="#unit">session_key</a> <span class="cap">generated · authority v3 · live v3</span> &nbsp; <span class="nk-badge nk-badge--neutral">secret</span> <a class="nk-link" href="#unit">db_credentials</a> <span class="cap">database_credentials · v2/v2</span></td></tr>
+        <tr><th>Databases</th><td><span class="nk-badge nk-badge--neutral">database</span> <a class="nk-link" href="#unit">main</a> <span class="cap">generation 4 · loaded 4</span></td></tr>
+        <tr><th>Backup coverage</th><td><span class="nk-badge nk-badge--neutral">backup</span> <a class="nk-link" href="#unit">seszat-db</a> <span class="nk-badge nk-badge--success">last run succeeded 03:00 · mirror succeeded</span></td></tr>
+        <tr><th>Artifact provenance</th><td><span class="nk-badge nk-badge--neutral">artifact</span> <code>web@sha256:4c1e…</code> <span class="cap">built from <code>a1b2c3d</code> · promotion <b>current</b></span></td></tr>
+      </table></div>
+
+      <div class="sec"><span class="nk-section-label">History</span><span class="n">5 of 38</span></div>
+      <div class="nk-panel"><table class="nk-table nk-table--hover">
+        <thead><tr><th>When</th><th>Event</th><th>Status</th><th>Operation</th></tr></thead>
+        <tr><td class="mono">14:12:40</td><td>operation <code>unit.activate</code></td><td><span class="nk-badge nk-badge--error">failed</span></td><td><a class="nk-link mono" href="#operation">3f9a…c21d</a></td></tr>
+        <tr><td class="mono">14:10:02</td><td>operation <code>unit.activate</code></td><td><span class="nk-badge nk-badge--neutral">queued</span></td><td><a class="nk-link mono" href="#operation">3f9a…c21d</a></td></tr>
+        <tr><td class="mono">14:05:31</td><td>revision accepted <code>a1b2c3d</code></td><td><span class="nk-badge nk-badge--success">valid</span></td><td>—</td></tr>
+        <tr><td class="mono">13:58:14</td><td>registry credential rotation</td><td><span class="nk-badge nk-badge--success">succeeded</span></td><td><a class="nk-link mono" href="#operation">c02a…77e1</a></td></tr>
+        <tr><td class="mono">2 d ago</td><td>operation <code>unit.activate</code> at <code>e4f5a6b</code></td><td><span class="nk-badge nk-badge--success">succeeded</span></td><td><a class="nk-link mono" href="#operation">1e7b…0d2c</a></td></tr>
+      </table></div>
+      <p class="cap" style="margin-top:var(--nk-space-2)"><a class="nk-link nk-link--muted" href="#operation">All operations for this unit</a></p>
+    </div>
+
+    <aside class="rail">
+      <div class="nk-card actions">
+        <h3 class="nk-h3">Actions</h3>
+        <a class="nk-btn nk-btn--primary" href="#review">Activate unit at desired a1b2c3d</a>
+        <div class="nk-helper">Repeats the explicit activation. Impact review first.</div>
+        <a class="nk-btn nk-btn--secondary" href="#review">Run backup seszat-db</a>
+        <div class="nk-helper">Already configured. Runs primary and mirror.</div>
+        <a class="nk-btn nk-btn--secondary" aria-disabled="true">Retry operation 3f9a…c21d</a>
+        <div class="nk-helper">Not available: <code>unit.activate</code> does not support retry; start a new activation instead.</div>
+        <a class="nk-btn nk-btn--secondary" aria-disabled="true">Retire unit</a>
+        <div class="nk-helper">Not offered here: retirement is declared in <code>deployment.yaml</code>.</div>
+      </div>
+      <div class="nk-card">
+        <h3 class="nk-h3">Continue in the CLI</h3>
+        <p class="cap">Outside the cockpit boundary for this subject:</p>
+        <pre class="nk-code" style="margin:0;padding:var(--nk-space-2) var(--nk-space-3);background:var(--surface-sunken);border-radius:var(--nk-radius-sm);overflow:auto">wepwawet unit activate \
+  --deployment nostreka-seszat \
+  --unit web</pre>
+        <pre class="nk-code" style="margin:var(--nk-space-2) 0 0;padding:var(--nk-space-2) var(--nk-space-3);background:var(--surface-sunken);border-radius:var(--nk-radius-sm);overflow:auto">wepwawet repository \
+  replace-publisher …</pre>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ================================================================ OPERATION DETAIL · failed -->
+<main data-screen="operation">
+  <nav class="nk-breadcrumbs" aria-label="Breadcrumb"><a href="#operation">Operations</a><span class="nk-breadcrumbs__sep">/</span><span aria-current="page" class="mono">3f9a…c21d</span><span class="cap" style="margin-left:var(--nk-space-3)">from <a class="nk-link nk-link--muted" href="#unit">unit web</a></span></nav>
+  <div class="ident" style="margin-top:var(--nk-space-3)">
+    <span class="nk-badge nk-badge--neutral">operation</span>
+    <h1 class="nk-h1" style="margin:0">Activate unit web at a1b2c3d</h1>
+    <span class="nk-badge nk-badge--error"><span class="nk-badge__dot"></span>failed</span>
+    <span class="id">3f9ad2e1b4c7a90f6e5d3c2b1a0f9e8d…c21d<button title="Copy operation ID"><svg class="ico"><use href="#i-copy"/></svg></button></span>
+  </div>
+  <p class="muted sm" style="margin-top:var(--nk-space-2)">Durable work continues on the target regardless of this page. Closing the browser never cancels an operation; cancellation is not supported for <code>unit.activate</code>.</p>
+
+  <div class="two">
+    <div>
+      <div class="nk-card">
+        <dl class="nk-kv">
+          <dt class="nk-kv__k">Type</dt><dd class="nk-kv__v"><code>unit.activate</code></dd>
+          <dt class="nk-kv__k">Scope</dt><dd class="nk-kv__v"><span class="nk-badge nk-badge--neutral">unit</span> <a class="nk-link" href="#unit">nostreka-seszat / web</a> on <span class="nk-badge nk-badge--neutral">target</span> hazel</dd>
+          <dt class="nk-kv__k">Caused by</dt><dd class="nk-kv__v">desired revision <code>a1b2c3d</code> · document sha <code>9f3c1a…</code></dd>
+          <dt class="nk-kv__k">Initiated by</dt><dd class="nk-kv__v">CLI · jamie-ai-agent <span class="cap">(originating surface)</span></dd>
+          <dt class="nk-kv__k">Approval</dt><dd class="nk-kv__v">not required for this type</dd>
+          <dt class="nk-kv__k">Queued</dt><dd class="nk-kv__v mono">14:10:02</dd>
+          <dt class="nk-kv__k">Started</dt><dd class="nk-kv__v mono">14:10:09 <span class="cap">(target polled after 7 s)</span></dd>
+          <dt class="nk-kv__k">Failed</dt><dd class="nk-kv__v mono">14:12:40 <span class="cap">(ran 2 min 31 s)</span></dd>
+        </dl>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Steps</span><span class="n">3 of 5 reached</span></div>
+      <div class="nk-card">
+        <ol class="steps">
+          <li><span class="s done"><svg class="ico"><use href="#i-check"/></svg></span><span><code>registry.auth</code> — re-prove registry pull credential</span><span class="cap mono">14:10:11 · succeeded</span></li>
+          <li><span class="s done"><svg class="ico"><use href="#i-check"/></svg></span><span><code>secrets.materialize</code> — 2 secrets at authority versions v3, v2</span><span class="cap mono">14:10:14 · succeeded</span></li>
+          <li><span class="s fail"><svg class="ico"><use href="#i-x"/></svg></span><span><b><code>compose.up</code> — start project <code>nostreka-seszat--web</code></b><br><span class="sm">Image pull denied for <code>web</code>. Sanitized: <code>registry: pull access denied for git.example.com/nostreka/seszat/web</code></span></span><span class="cap mono">14:12:40 · failed</span></li>
+          <li><span class="s wait"><svg class="ico"><use href="#i-circle"/></svg></span><span class="muted"><code>readiness.wait</code> — not reached</span><span class="cap">—</span></li>
+          <li><span class="s wait"><svg class="ico"><use href="#i-circle"/></svg></span><span class="muted"><code>live.record</code> — not reached</span><span class="cap">—</span></li>
+        </ol>
+        <p class="cap" style="margin:var(--nk-space-3) 0 0">A running step shows the breathing mark: <span class="s run"><span class="nk-spinner"></span></span> — the only repeating motion, and only while the step runs.</p>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Outcome</span></div>
+      <div class="nk-card">
+        <p><b>Stable failure reason:</b> <code>registry_pull_denied</code> — the target's registry credential was rejected while pulling service <code>web</code>.</p>
+        <p class="cap" style="margin:0">Raw provider output and payloads are not shown here. The CLI can fetch the target journal if needed.</p>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Readback after the operation</span></div>
+      <div class="nk-card nk-card--flat">
+        <div class="readback">
+          <div><span class="nk-section-label">Desired</span><b class="mono">a1b2c3d</b><span class="cap">unchanged</span></div>
+          <div><span class="nk-section-label">Live</span><b class="muted">none</b><span class="cap">cleared at 14:12:40</span></div>
+          <div><span class="nk-section-label">Observed</span><b class="muted">no readback</b><span class="cap">unit not live</span></div>
+          <div><span class="nk-section-label">Readback at</span><b class="mono">14:31:58</b><span class="fresh">21 s ago</span></div>
+        </div>
+        <p class="sm" style="margin:var(--nk-space-3) 0 0">The intended outcome (live = desired) is <b>not</b> confirmed.</p>
+      </div>
+    </div>
+    <aside class="rail">
+      <div class="nk-card actions">
+        <h3 class="nk-h3">Forward action</h3>
+        <a class="nk-btn nk-btn--primary" href="#review">Activate unit web again</a>
+        <div class="nk-helper">Starts a <b>new</b> <code>unit.activate</code> at the current desired revision; this operation itself cannot be retried.</div>
+        <a class="nk-btn nk-btn--secondary" href="#unit">Back to unit web</a>
+      </div>
+      <div class="nk-card">
+        <h3 class="nk-h3">Related subjects</h3>
+        <p><span class="nk-badge nk-badge--neutral">unit</span> <a class="nk-link" href="#unit">nostreka-seszat / web</a></p>
+        <p><span class="nk-badge nk-badge--neutral">target</span> <a class="nk-link" href="#fleet">hazel</a></p>
+        <p><span class="nk-badge nk-badge--neutral">artifact</span> <code>web@sha256:4c1e…</code></p>
+        <p style="margin:0"><span class="nk-badge nk-badge--neutral">operation</span> <a class="nk-link mono" href="#operation">c02a…77e1</a> <span class="cap">registry credential rotation, 13:58</span></p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ================================================================ IMPACT REVIEW · valid -->
+<main data-screen="review">
+  <nav class="nk-breadcrumbs" aria-label="Breadcrumb"><a href="#fleet">Fleet</a><span class="nk-breadcrumbs__sep">/</span><a href="#fleet">nostreka-seszat</a><span class="nk-breadcrumbs__sep">/</span><a href="#unit">web</a><span class="nk-breadcrumbs__sep">/</span><span aria-current="page">Activate unit</span></nav>
+  <div class="rhead" style="margin-top:var(--nk-space-3)">
+    <div>
+      <h1 class="nk-h1">Activate unit web at a1b2c3d</h1>
+      <p class="muted">Review the exact impact before queuing durable work. This review is bound to the inputs below; if any of them changes it becomes stale and must be re-run.</p>
+    </div>
+    <div class="cap" style="text-align:right"><span class="nk-section-label">review identity</span><br><span class="id" style="margin-top:4px">plan 8e21…4f0b<button><svg class="ico"><use href="#i-copy"/></svg></button></span><br><span class="fresh" style="margin-top:4px"><svg class="ico"><use href="#i-clock"/></svg>computed 14:33:02 (5 s ago)</span></div>
+  </div>
+
+  <div class="two">
+    <div>
+      <div class="nk-card">
+        <dl class="nk-kv">
+          <dt class="nk-kv__k">Action</dt><dd class="nk-kv__v"><code>unit.activate</code> — a new durable operation on target <b>hazel</b></dd>
+          <dt class="nk-kv__k">Subject</dt><dd class="nk-kv__v"><span class="nk-badge nk-badge--neutral">unit</span> nostreka-seszat / <b>web</b> <span class="id">unit/web<button><svg class="ico"><use href="#i-copy"/></svg></button></span></dd>
+          <dt class="nk-kv__k">Input</dt><dd class="nk-kv__v">desired revision <code>a1b2c3d9…</code> · document sha <code>9f3c1a…</code></dd>
+          <dt class="nk-kv__k">Current desired</dt><dd class="nk-kv__v"><code>a1b2c3d</code> (accepted 14:05:31)</dd>
+          <dt class="nk-kv__k">Current live</dt><dd class="nk-kv__v"><b class="muted">none</b> — cleared by failed op <a class="nk-link mono" href="#operation">3f9a…c21d</a></dd>
+          <dt class="nk-kv__k">Approval</dt><dd class="nk-kv__v">not required — fresh passkey confirmation only</dd>
+        </dl>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Planned changes</span></div>
+      <div class="nk-card changes">
+        <h3 class="nk-h3">reconcile <span>· 1</span></h3>
+        <table class="nk-table"><tr><td style="width:110px"><span class="nk-badge nk-badge--neutral">unit</span></td><td><code>unit/web</code></td><td class="muted">desired state identical; live revision differs from <code>a1b2c3d</code> — containers will be recreated from the desired document</td></tr></table>
+        <h3 class="nk-h3" style="margin-top:var(--nk-space-4)">update <span>· 1</span></h3>
+        <table class="nk-table"><tr><td style="width:110px"><span class="nk-badge nk-badge--neutral">service</span></td><td><code>service/web</code></td><td class="muted">image <code>sha256:2b9d…</code> → <code>sha256:4c1e…</code></td></tr></table>
+        <h3 class="nk-h3" style="margin-top:var(--nk-space-4)">create <span>· 0</span> &nbsp; remove <span>· 0</span></h3>
+        <p class="cap" style="margin:0">Secrets, routes, publications, databases and backups are unchanged by this activation.</p>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Affected</span></div>
+      <div class="nk-card">
+        <p><span class="nk-badge nk-badge--neutral">route</span> seszat.example.com — brief unavailability while containers restart; TLS and DNS unchanged.</p>
+        <p><span class="nk-badge nk-badge--neutral">publication</span> web/api.grpc — consumer <b>nostreka-kata / worker</b> will reconnect.</p>
+        <p style="margin:0"><span class="nk-badge nk-badge--neutral">target</span> hazel — must poll; last seen 21 s ago.</p>
+      </div>
+
+      <div class="sec"><span class="nk-section-label">Prerequisites and consequences</span></div>
+      <div class="nk-card">
+        <p><span class="nk-badge nk-badge--success">met</span> target hazel is reporting</p>
+        <p><span class="nk-badge nk-badge--success">met</span> registry pull credential re-proved 14:29:44 (after rotation c02a…77e1)</p>
+        <p style="margin:0"><span class="nk-badge nk-badge--neutral">note</span> not reversible by Wepwawet: there is no rollback; a failed activation is repaired by another forward activation.</p>
+      </div>
+
+      <div class="confirm">
+        <span class="cap">Confirmation queues the operation and opens its page. Repeating this submission does not queue a second operation.</span>
+        <a class="nk-btn nk-btn--secondary" href="#unit">Cancel</a>
+        <a class="nk-btn nk-btn--primary" href="#operation">Activate unit web</a>
+      </div>
+    </div>
+    <aside class="rail">
+      <div class="nk-card"><h3 class="nk-h3">What happens next</h3><ol class="sm" style="padding-left:18px;margin:0"><li>The operation is queued for target hazel.</li><li>The target executes 5 steps; this page becomes the operation page.</li><li>Success is declared only when the operation is terminal <b>and</b> live/observed readback shows <code>a1b2c3d</code> healthy.</li></ol></div>
+    </aside>
+  </div>
+</main>
+
+<!-- ================================================================ IMPACT REVIEW · stale + blocked -->
+<main data-screen="review-stale">
+  <nav class="nk-breadcrumbs" aria-label="Breadcrumb"><a href="#fleet">Fleet</a><span class="nk-breadcrumbs__sep">/</span><a href="#fleet">nostreka-seszat</a><span class="nk-breadcrumbs__sep">/</span><a href="#unit">web</a><span class="nk-breadcrumbs__sep">/</span><span aria-current="page">Activate unit</span></nav>
+  <h1 class="nk-h1" style="margin-top:var(--nk-space-3)">Activate unit web</h1>
+  <div class="stack" style="margin-top:var(--nk-space-3)">
+    <div class="nk-alert nk-alert--warning"><span class="nk-alert__icon"><svg class="ico" style="width:16px;height:16px"><use href="#i-alert"/></svg></span><div class="nk-alert__body"><div class="nk-alert__title">This review is stale</div>Desired revision changed from <code>a1b2c3d</code> to <code>c7e01f9</code> at 14:34:10 while you were reviewing. Plan <code>8e21…4f0b</code> can no longer be executed. <a class="nk-btn nk-btn--secondary nk-btn--sm" href="#review" style="margin-left:var(--nk-space-2)">Re-run review at c7e01f9</a></div></div>
+    <div class="nk-alert nk-alert--error"><span class="nk-alert__icon"><svg class="ico" style="width:16px;height:16px"><use href="#i-x"/></svg></span><div class="nk-alert__body"><div class="nk-alert__title">Blocked before execution</div>Target <b>hazel</b> has no proven registry pull credential after rotation <a class="nk-link mono" href="#operation">c02a…77e1</a>. Activation would fail at <code>registry.auth</code>.<br><span class="cap">Correction: re-prove the credential — <code>wepwawet target registry-auth --target hazel</code> — then return here. This is outside the cockpit boundary because it issues a credential.</span></div></div>
+    <div class="nk-card"><dl class="nk-kv"><dt class="nk-kv__k">Action</dt><dd class="nk-kv__v"><code>unit.activate</code></dd><dt class="nk-kv__k">Subject</dt><dd class="nk-kv__v"><span class="nk-badge nk-badge--neutral">unit</span> nostreka-seszat / <b>web</b></dd><dt class="nk-kv__k">Input</dt><dd class="nk-kv__v"><s class="muted">a1b2c3d</s> → now <code>c7e01f9</code></dd></dl></div>
+  </div>
+  <div class="confirm"><a class="nk-btn nk-btn--secondary" href="#unit">Back to unit web</a><a class="nk-btn nk-btn--primary" aria-disabled="true">Activate unit web</a></div>
+</main>
+
+<!-- ================================================================ OWNER APPROVAL · mobile, shell-less -->
+<main data-screen="approval">
+  <div class="ident"><span class="nk-badge nk-badge--solid">approval</span><h1 class="nk-h1" style="margin:0">Purge unit api of nostreka-kata</h1></div>
+  <p class="cap" style="margin-top:var(--nk-space-2)">This link identifies the request. It grants nothing; approving requires your passkey.</p>
+  <div class="nk-card">
+    <dl class="nk-kv">
+      <dt class="nk-kv__k">Requested by</dt><dd class="nk-kv__v">CLI · <b>jamie-ai-agent</b><br><span class="fresh"><svg class="ico"><use href="#i-clock"/></svg>14:18:02 (15 min ago)</span></dd>
+      <dt class="nk-kv__k">Action</dt><dd class="nk-kv__v"><code>unit.purge</code> on target <b>hazel</b></dd>
+      <dt class="nk-kv__k">Subject</dt><dd class="nk-kv__v"><span class="nk-badge nk-badge--neutral">unit</span> nostreka-kata / <b>api</b> <span class="nk-badge nk-badge--neutral">retired 2026-08-27</span><br><span class="id" style="margin-top:4px">unit/api<button><svg class="ico"><use href="#i-copy"/></svg></button></span></dd>
+      <dt class="nk-kv__k">Scope</dt><dd class="nk-kv__v">compose project <code>nostreka-kata--api</code>, 2 volumes, 1 owned secret (<code>api_session</code>), 0 routes</dd>
+      <dt class="nk-kv__k">Consequence</dt><dd class="nk-kv__v"><b>Irreversible.</b> Containers, volumes and owned secret authority are destroyed. Backups of the deployment are not touched.</dd>
+      <dt class="nk-kv__k">Plan</dt><dd class="nk-kv__v"><span class="id">plan 2d77…a19c<button><svg class="ico"><use href="#i-copy"/></svg></button></span></dd>
+      <dt class="nk-kv__k">Operation</dt><dd class="nk-kv__v"><span class="id">7c1e…9a40<button><svg class="ico"><use href="#i-copy"/></svg></button></span></dd>
+    </dl>
+    <div class="valid"><span class="nk-badge nk-badge--success"><span class="nk-badge__dot"></span>valid</span><span class="sm">facts unchanged since request · checked 14:33:20</span></div>
+    <div class="verdict">
+      <a class="nk-btn nk-btn--secondary nk-btn--lg nk-btn--block" href="#approval-declined">Decline</a>
+      <a class="nk-btn nk-btn--primary nk-btn--lg nk-btn--block" href="#operation">Approve with passkey</a>
+    </div>
+  </div>
+  <p class="cap" style="margin-top:var(--nk-space-3)">Decline records a refusal as a failed operation and prevents the purge from starting. Approve asks for a fresh passkey assertion bound to plan <code>2d77…a19c</code>.</p>
+  <p class="sm"><a class="nk-link" href="#unit">Open the full subject page on desktop</a></p>
+</main>
+
+<main data-screen="approval-declined">
+  <div class="nk-card"><div class="nk-empty">
+    <span class="nk-badge nk-badge--error"><span class="nk-badge__dot"></span>declined</span>
+    <div class="nk-empty__title">Purge of nostreka-kata / api will not run</div>
+    <p class="nk-empty__desc">Declined by jamie at 14:35:01. Recorded as failed operation <span class="id">7c1e…9a40<button><svg class="ico"><use href="#i-copy"/></svg></button></span> with reason <code>owner_declined</code>. The initiator sees the same result.</p>
+    <p class="cap">Other read-only outcomes for this link: <span class="nk-badge nk-badge--neutral">expired</span> <span class="nk-badge nk-badge--neutral">already approved</span> <span class="nk-badge nk-badge--neutral">superseded by newer plan</span> <span class="nk-badge nk-badge--warning">facts changed — re-request needed</span></p>
+    <div class="nk-empty__actions"><a class="nk-btn nk-btn--secondary" href="#attention">Back to Attention</a></div>
+  </div></div>
+</main>
+
+<!-- ================================================================ SIGN-IN -->
+<main data-screen="signin">
+  <div class="nk-card center">
+    <span class="nk-lockup"><svg class="nk-lockup__symbol"><use href="#nk-symbol"/></svg><span class="nk-wordmark">Nostreka</span></span>
+    <p class="nk-section-label" style="margin-bottom:var(--nk-space-4)">wepwawet</p>
+    <p class="muted">Your session expired. Sign in to continue to <code>/units/nostreka-seszat/web</code>.</p>
+    <p><a class="nk-btn nk-btn--primary nk-btn--lg nk-btn--block" href="#attention">Sign in with passkey</a></p>
+    <p class="cap" style="margin-top:var(--nk-space-4)">No password exists. If the passkey is lost, recovery is a root-only procedure on the Wepwawet host (<code>wepwawet owner enroll --local</code>); it cannot be done from a browser.</p>
+    <p class="cap">Other states of this page: no enrolled passkey · assertion failed · unsupported browser · server unavailable.</p>
+  </div>
+</main>
+
+<div class="proto">
+  <b>prototype</b> · screens: <span class="r" id="screens"></span>
+  <span class="r">state story: <a href="?variant=strip" data-v="strip">strip</a><a href="?variant=narrative" data-v="narrative">narrative</a> · theme: <a href="?theme=light" data-t="light">light</a><a href="?theme=dark" data-t="dark">dark</a></span>
+</div>
+
+<script>
+(function(){
+  const screens=[...document.querySelectorAll('[data-screen]')].map(m=>m.dataset.screen);
+  const q=new URLSearchParams(location.search);
+  const variant=q.get('variant')||'strip', theme=q.get('theme')||'light';
+  document.body.dataset.variant=variant; if(theme==='dark') document.body.dataset.theme='dark';
+  const qs=(v,t)=>'?variant='+v+'&theme='+t;
+  document.querySelectorAll('.proto [data-v]').forEach(a=>{a.classList.toggle('cur',a.dataset.v===variant);a.href=qs(a.dataset.v,theme)+location.hash;});
+  document.querySelectorAll('.proto [data-t]').forEach(a=>{a.classList.toggle('cur',a.dataset.t===theme);a.href=qs(variant,a.dataset.t)+location.hash;});
+  function show(){
+    const h=(location.hash||'#attention').slice(1);
+    document.querySelectorAll('[data-screen]').forEach(m=>m.classList.toggle('on',m.dataset.screen===h));
+    document.body.classList.toggle('phone',h.startsWith('approval')||h==='signin');
+    const nav={attention:'attention','attention-clear':'attention',fleet:'fleet',unit:'fleet',review:'fleet','review-stale':'fleet',operation:'operations'}[h];
+    document.querySelectorAll('[data-nav]').forEach(a=>a.setAttribute('aria-selected',a.dataset.nav===nav?'true':'false'));
+    document.getElementById('screens').innerHTML=screens.map(s=>`<a href="#${s}" class="${s===h?'cur':''}">${s}</a>`).join('');
+    window.scrollTo(0,0);
+  }
+  addEventListener('hashchange',show);show();
+  let t=12;setInterval(()=>{t++;document.querySelector('#stamp span:last-child').textContent='updated '+t+' s ago';},1000);
+  document.addEventListener('click',e=>{const b=e.target.closest('.id button');if(b){e.preventDefault();b.innerHTML='<svg class="ico"><use href="#i-check"/></svg>';setTimeout(()=>b.innerHTML='<svg class="ico"><use href="#i-copy"/></svg>',900);}});
+})();
+</script>
+</body>
+</html>

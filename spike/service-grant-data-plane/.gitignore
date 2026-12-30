@@ -1,0 +1,4 @@
+pki/ca.crt
+pki/ca.key
+pki/ca.srl
+pki/grants/

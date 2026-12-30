@@ -1,0 +1,133 @@
+version: 57
+jobs:
+- name: ci-policy
+  executeInSandbox: false
+  jobExecutor: linux
+  steps:
+  - type: CheckoutStep
+    name: read the merge and its base
+    cloneCredential:
+      type: DefaultCredential
+    withLfs: false
+    withSubmodules: false
+    cloneDepth: 2
+    condition: SUCCESSFUL
+    optional: false
+  - type: CommandStep
+    name: check triggers and release dependencies
+    runInContainer: true
+    image: alpine:3.24@@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -eu
+        apk add --no-cache git py3-yaml >/dev/null
+        checker=$(mktemp)
+        cat > "$checker" <<'END_POLICY'
+        @properties:nostreka-ci-bb04a61743a24c81620418f255456b63b0dd770c8cf08c95025322831a47b129@
+        END_POLICY
+        echo "bb04a61743a24c81620418f255456b63b0dd770c8cf08c95025322831a47b129  $checker" | sha256sum -c -
+        python3 -I "$checker" '@project_path@' --base HEAD^1
+    runAs: 0:0
+    useTTY: false
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: PullRequestUpdateTrigger
+    branches: main
+    paths: .onedev-buildspec.yml
+  retryCondition: never
+  maxAttempts: 1
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 180
+- name: preflight-revision
+  executeInSandbox: false
+  jobExecutor: linux
+  steps:
+  - type: CommandStep
+    name: preflight
+    runInContainer: true
+    image: alpine:3.25
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -eu
+        umask 077
+        apk add --no-cache curl >/dev/null
+
+        endpoint=https://__WEPWAWET_TLS_SERVER_NAME__/api/v1/revisions/preflight
+
+        # The token reaches curl through a config file, never through argv.
+        conf=$(mktemp)
+        trap 'rm -f "$conf"' EXIT
+        cat >"$conf" <<CONFIG
+        header = "Authorization: Bearer @secret:wepwawet-token@"
+        CONFIG
+
+        printf '{"commit":"%s"}\n' "@commit_hash@" > body.json
+        curl --fail-with-body --silent --show-error --config "$conf" \
+          --header 'Content-Type: application/json' \
+          --data @@body.json "$endpoint"
+        echo
+    runAs: 0:0
+    useTTY: false
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: PullRequestUpdateTrigger
+    branches: main
+  retryCondition: '"Log" contains "a service-grant operation is still pending"'
+  maxAttempts: 6
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 600
+- name: submit-revision
+  executeInSandbox: false
+  jobExecutor: linux
+  steps:
+  - type: CommandStep
+    name: submit
+    runInContainer: true
+    image: alpine:3.25
+    interpreter:
+      type: PosixInterpreter
+      shell: sh
+      commands: |
+        set -eu
+        umask 077
+        apk add --no-cache curl jq >/dev/null
+
+        endpoint=https://__WEPWAWET_TLS_SERVER_NAME__/api/v1/revisions
+
+        # The token reaches curl through a config file, never through argv.
+        conf=$(mktemp)
+        trap 'rm -f "$conf"' EXIT
+        cat >"$conf" <<CONFIG
+        header = "Authorization: Bearer @secret:wepwawet-token@"
+        CONFIG
+
+        printf '{"commit":"%s"}\n' "@commit_hash@" > body.json
+        curl --fail-with-body --silent --show-error --config "$conf" \
+          --header 'Content-Type: application/json' \
+          --data @@body.json "$endpoint" --output accepted.json
+        jq -e --arg head '@commit_hash@' '.commit == $head and .desired_sha == $head' accepted.json
+        cat accepted.json
+    runAs: 0:0
+    useTTY: false
+    condition: SUCCESSFUL
+    optional: false
+  triggers:
+  - type: BranchUpdateTrigger
+    branches: main
+    userMatch: anyone
+  retryCondition: '"Log" contains "a service-grant operation is still pending"'
+  maxAttempts: 6
+  retryDelay: 30
+  includeUpstreamWhenRebuild: false
+  includeDownstreamWhenRebuild: false
+  timeout: 600

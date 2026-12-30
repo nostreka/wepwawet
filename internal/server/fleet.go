@@ -1,0 +1,62 @@
+package server
+
+import (
+	"crypto/subtle"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/nostreka/wepwawet/internal/authority"
+	"github.com/nostreka/wepwawet/internal/store"
+)
+
+// fleetView serves the value-free fleet projection to a granted reader. The
+// bearer is one consumer deployment's own declared generated password, so no
+// repository bearer, owner session or machine certificate authorizes it.
+func (s *Server) fleetView(w http.ResponseWriter, r *http.Request) {
+	reader, err := s.authenticateFleetReader(r)
+	if err != nil {
+		s.log.Error("fleet reader lookup failed", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "fleet readers cannot be verified")
+		return
+	}
+	if reader.Deployment == "" {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	view, err := s.store.FleetView()
+	if err != nil {
+		s.log.Error("fleet view failed", "reader", reader.Deployment, "error", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	writeJSON(w, http.StatusOK, view.Document())
+}
+
+// authenticateFleetReader compares the presented bearer with the current
+// authority generation of every granted reader's secret. An absent generation
+// simply does not match; an unreachable authority is an error, never a match.
+func (s *Server) authenticateFleetReader(r *http.Request) (store.FleetReader, error) {
+	presented, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	presented = strings.TrimSpace(presented)
+	if !found || presented == "" {
+		return store.FleetReader{}, nil
+	}
+	readers, err := s.store.FleetReaders()
+	if err != nil {
+		return store.FleetReader{}, err
+	}
+	for _, reader := range readers {
+		value, err := s.authority.ReadValue(r.Context(), authority.SecretPath(reader.Deployment, reader.Secret, ""))
+		if errors.Is(err, authority.ErrAbsent) || (err == nil && value == "") {
+			continue
+		}
+		if err != nil {
+			return store.FleetReader{}, err
+		}
+		if subtle.ConstantTimeCompare([]byte(value), []byte(presented)) == 1 {
+			return reader, nil
+		}
+	}
+	return store.FleetReader{}, nil
+}

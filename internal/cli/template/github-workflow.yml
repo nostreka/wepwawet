@@ -1,0 +1,54 @@
+# Checks every pull request with Wepwawet and submits main as desired state.
+# `wepwawet deployment create` wrote this file.
+#
+# The runner has to reach Wepwawet. If the server is on a private network, use
+# a self-hosted runner there or connect the runner to that network first.
+name: deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write # GitHub signs who this job is; Wepwawet stores no secret here
+
+jobs:
+  preflight-revision:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - &call
+        name: call Wepwawet
+        env:
+          ORIGIN: "https://__WEPWAWET_TLS_SERVER_NAME__"
+          ENDPOINT: "/api/v1/revisions${{ github.event_name == 'pull_request' && '/preflight' || '' }}"
+          COMMIT: ${{ github.sha }}
+        run: |
+          # Tokens reach curl through a file, never through its arguments.
+          umask 077
+          header() { printf 'header = "Authorization: Bearer %s"\n' "$1" > "$RUNNER_TEMP/curl.conf"; }
+          header "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          header "$(curl --fail --silent --show-error --config "$RUNNER_TEMP/curl.conf" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$ORIGIN" | jq -er .value)"
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail-with-body --silent --show-error --config "$RUNNER_TEMP/curl.conf" \
+              --header 'Content-Type: application/json' --data "{\"commit\":\"$COMMIT\"}" \
+              --output answer.json "$ORIGIN$ENDPOINT"; then
+              cat answer.json
+              exit 0
+            fi
+            cat answer.json || true
+            grep -q 'a service-grant operation is still pending' answer.json || exit 1
+            sleep 30
+          done
+          exit 1
+
+  submit-revision:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *call

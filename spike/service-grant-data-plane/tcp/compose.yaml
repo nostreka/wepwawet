@@ -1,0 +1,51 @@
+name: grant-tcp-spike
+
+networks:
+  consumer: { internal: true }
+  transport: { internal: true }
+  provider: { internal: true }
+
+services:
+  egress:
+    image: git.example.com/nostreka/wepwawet/ghostunnel:v1.11.3
+    command:
+      - client
+      - --listen=0.0.0.0:7000
+      - --unsafe-listen
+      - --target=g-tcp-ingress:8443
+      - --cert=/pki/grants/tcp/client-g1.crt
+      - --key=/pki/grants/tcp/client-g1.key
+      - --cacert=/pki/ca.crt
+      - --verify-uri=spiffe://wepwawet.example.net/grant/tcp/server
+      - --override-server-name=g-tcp-ingress
+    volumes:
+      - ../pki:/pki:ro
+    networks:
+      consumer:
+        aliases: [ g-tcp-egress ]
+      transport: {}
+
+  ingress:
+    image: git.example.com/nostreka/wepwawet/ghostunnel:v1.11.3
+    command:
+      - server
+      - --listen=0.0.0.0:8443
+      - --target=provider:7000
+      - --unsafe-target
+      - --cert=/pki/grants/tcp/server-g1.crt
+      - --key=/pki/grants/tcp/server-g1.key
+      - --cacert=/pki/ca.crt
+      - --allow-uri=spiffe://wepwawet.example.net/grant/tcp/client
+    volumes:
+      - ../pki:/pki:ro
+    networks:
+      transport:
+        aliases: [ g-tcp-ingress ]
+      provider: {}
+
+  provider:
+    image: alpine/socat:1.8.0.3
+    command: [ "TCP-LISTEN:7000,fork,reuseaddr", "EXEC:/bin/cat" ]
+    networks:
+      provider:
+        aliases: [ provider ]

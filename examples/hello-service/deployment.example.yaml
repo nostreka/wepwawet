@@ -1,0 +1,39 @@
+x-wepwawet:
+  version: 1
+  # Keep the deployment name written by `wepwawet deployment create`
+  # (typically `<owner>-<product>`, for example `alice-hello-wepwawet`).
+  deployment: example-hello-wepwawet
+  secrets:
+    app-secret:
+      type: password
+      scope: unit
+      source:
+        kind: generated
+      rotation: manual
+  services:
+    web:
+      endpoints:
+        http:
+          protocol: http
+          port: 8080
+      secrets:
+        - use: app-secret
+          as:
+            env: APP_SECRET
+          on_change: redeploy
+  units:
+    primary:
+      target: node1
+      routes:
+        web.http:
+          host: hello.example.test
+          exposure: private
+
+services:
+  web:
+    image: ghcr.io/example/hello-wepwawet/web@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    healthcheck:
+      test: ["CMD", "/hello", "-healthcheck"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
