@@ -90,19 +90,19 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Wepwawet $TAG" --generate-notes artifacts/*
 
-  # An installation that follows main sets PROMOTION_URL, the address that
-  # starts its promotion job, and the secret PROMOTION_TOKEN.
+  # An installation that follows main sets the variable PROMOTE and two secrets:
+  # PROMOTION_URL, the address that starts its promotion job, and PROMOTION_TOKEN.
   promote:
-    if: vars.PROMOTION_URL != ''
+    if: vars.PROMOTE == 'true'
     needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Start the promotion
         env:
-          URL: ${{ vars.PROMOTION_URL }}
+          URL: ${{ secrets.PROMOTION_URL }}
           TOKEN: ${{ secrets.PROMOTION_TOKEN }}
         run: |
           printf 'url = "%s&access-token=%s&source-build-number=%s&source-commit=%s"\n' \
             "$URL" "$TOKEN" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" |
-            curl --fail --silent --show-error --request POST --config -
+            curl --fail --silent --show-error --output /dev/null --request POST --config -
