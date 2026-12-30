@@ -502,4 +502,5 @@ go build ./...
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Each release carries the licenses of the Go modules in its
+binaries as `THIRD_PARTY_NOTICES.txt`.
