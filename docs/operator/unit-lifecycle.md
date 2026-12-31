@@ -21,6 +21,9 @@ retired
 purged ---- later accepted revision may remove the declaration
 ```
 
+When the machine is permanently gone, [`unit abandon`](#abandon-a-unit-on-a-removed-host)
+replaces the last two steps.
+
 Read the [operating model](model.md) first. A desired SHA, a queued operation,
 and a live SHA answer different questions.
 
@@ -526,6 +529,41 @@ operation failed; do not recreate old credentials manually.
 Only after purge succeeds may a later accepted revision remove the unit
 declaration. Once purge has started, the declaration cannot be reactivated or
 mutated into a different unit.
+
+## Abandon a unit on a removed host
+
+Retirement and purge run on the unit's target, so neither can finish once that
+machine is gone for good. After accepting `state: retired` for the unit and for
+its host in the platform document, complete both centrally:
+
+```sh
+wepwawet unit abandon --deployment <deployment> --unit <unit> \
+  --confirm <deployment>/<unit>
+```
+
+The command works whether or not the unit finished retirement while its host
+still ran, and queues nothing for the target. It refuses a unit that is desired
+active or frozen, a target that reported within the current-health window, a
+host still desired active in the platform document, a pending secret rotation,
+and a database provider whose consumers on that target are not purged yet;
+abandon those consumers first. A consumer of a fleet service grant whose
+provider still listens for it is refused too: queue `unit retire` so the
+provider revokes the grant, then abandon the unit.
+
+In one transaction Wepwawet records the unit retired and purged, fails its
+operations that still wait for the machine, and releases its routes, listeners,
+publications and logical database catalog entries. The server then withdraws
+the DNS records and the target's database permissions for that unit, retrying
+every minute. Repeat the command to read `cleanup=pending` or
+`cleanup=settled`. The availability worker removes the unit's probes on its
+next pass because the unit is no longer live.
+
+Nothing on the machine is touched. Backups stay, and so do secret values in
+OpenBao with their catalog entries, unlike after an ordinary purge; retire and
+remove a secret declaration to destroy its value. An OIDC application that was
+still active stays in the identity provider. The `unit_abandonments` table
+keeps a value-free record. Afterwards an accepted revision may remove the unit
+declaration, and `executor abandon` can forget the host's user executors.
 
 ## Inspect declared volume identity
 

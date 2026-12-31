@@ -115,6 +115,7 @@ usage:
       [--abandon --confirm <deployment/unit>]
   wepwawet unit purge --deployment <name> --unit <name> --confirm <deployment/unit>
       [--retain-volumes]
+  wepwawet unit abandon --deployment <name> --unit <name> --confirm <deployment/unit>
   wepwawet analytics adopt --deployment <name> --unit <name> --route <service.endpoint>
       --website-id <uuid>
   wepwawet analytics purge --deployment <name> --unit <name> --route <service.endpoint>
@@ -734,6 +735,7 @@ func runServer(args []string, stderr io.Writer) error {
 			log.Warn("deployment DNS is not configured, so units with routes cannot finish activation",
 				"set", "WEPWAWET_DNS_TERRAFORM or WEPWAWET_DNS=external")
 		}
+		go settleAbandonedUnitsLoop(ctx, machineAPI, time.Minute, log)
 		machineServer = &http.Server{
 			Addr:              machineAddr,
 			Handler:           machineAPI.Handler(),
@@ -811,6 +813,21 @@ func reconcilePromotionsLoop(ctx context.Context, api *server.Server, every time
 			return
 		case <-ticker.C:
 			run()
+		}
+	}
+}
+
+func settleAbandonedUnitsLoop(ctx context.Context, api *machine.Server, every time.Duration, log *slog.Logger) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		if err := api.SettleAbandonedUnits(ctx); err != nil {
+			log.Warn("abandoned unit cleanup failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
 		}
 	}
 }
@@ -2679,7 +2696,7 @@ func runTargetGrant(args []string, stdout io.Writer) error {
 
 func runUnit(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: wepwawet unit <activate|restart|volumes|retire|purge> --deployment <name> --unit <name>")
+		return errors.New("usage: wepwawet unit <activate|restart|volumes|retire|purge|abandon> --deployment <name> --unit <name>")
 	}
 	if args[0] == "restart" {
 		return runUnitRestart(args[1:], stdout)
@@ -2693,8 +2710,11 @@ func runUnit(args []string, stdout io.Writer) error {
 	if args[0] == "purge" {
 		return runUnitPurge(args[1:], stdout)
 	}
+	if args[0] == "abandon" {
+		return runUnitAbandon(args[1:], stdout)
+	}
 	if args[0] != "activate" {
-		return errors.New("usage: wepwawet unit <activate|restart|volumes|retire|purge> --deployment <name> --unit <name>")
+		return errors.New("usage: wepwawet unit <activate|restart|volumes|retire|purge|abandon> --deployment <name> --unit <name>")
 	}
 	flags := flag.NewFlagSet("unit activate", flag.ContinueOnError)
 	deployment := flags.String("deployment", "", "deployment identity")
@@ -2960,6 +2980,59 @@ func runUnitPurge(args []string, stdout io.Writer) error {
 	}
 	fmt.Fprintf(stdout, "operation=%s target=%s type=%s status=%s deployment=%s unit=%s data=%s\n",
 		queued.ID, queued.TargetID, queued.Type, queued.Status, *deployment, *unit, data)
+	return nil
+}
+
+// runUnitAbandon completes a retired unit whose machine is gone, where neither
+// unit retire nor unit purge can ever run.
+func runUnitAbandon(args []string, stdout io.Writer) error {
+	flags := flag.NewFlagSet("unit abandon", flag.ContinueOnError)
+	deployment := flags.String("deployment", "", "deployment identity")
+	unit := flags.String("unit", "", "unit name")
+	confirm := flags.String("confirm", "", "exact deployment/unit identity whose host is permanently gone")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if *deployment == "" || *unit == "" {
+		return errors.New("both --deployment and --unit are required")
+	}
+	if identity := *deployment + "/" + *unit; *confirm != identity {
+		return fmt.Errorf("abandonment confirmation required: --confirm %s", identity)
+	}
+	database, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	placed, _, err := database.UnitPlacement(*deployment, *unit)
+	if err != nil {
+		return err
+	}
+	if !placed.PurgedAt.Valid {
+		if err := refuseProviderRetirement(database, *deployment, *unit, placed.Target); err != nil {
+			return err
+		}
+	}
+	abandoned, err := database.AbandonUnit(*deployment, *unit)
+	if err != nil {
+		return err
+	}
+	cleanup := "pending"
+	if abandoned.Settled {
+		cleanup = "settled"
+	}
+	if abandoned.Replayed {
+		fmt.Fprintf(stdout, "deployment=%s unit=%s target=%s state=purged replayed=true cleanup=%s\n",
+			*deployment, *unit, abandoned.TargetID, cleanup)
+		return nil
+	}
+	data := "none"
+	if !abandoned.Stateless {
+		data = "volumes-left-on-host"
+	}
+	fmt.Fprintf(stdout, "deployment=%s unit=%s target=%s state=purged cleanup=%s routes=%s databases=%s dropped_operations=%d data=%s secrets=retained\n",
+		*deployment, *unit, abandoned.TargetID, cleanup, listOrNone(abandoned.Routes),
+		listOrNone(abandoned.Databases), len(abandoned.DroppedOperations), data)
 	return nil
 }
 
