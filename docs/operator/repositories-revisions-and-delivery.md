@@ -205,7 +205,8 @@ is harmless.
 
 Unbind refuses an attached repository, in-flight deployment work, a product
 with a bound deployment child, and artifact relationships still owned by
-another binding. A platform repository referenced by the instance or its
+another product. Unbind the detached deployment child first and its product
+second: the product's own artifact reports do not hold the child back. A platform repository referenced by the instance or its
 revision history also refuses unbind. Satisfy those ownership and lifecycle
 conditions first.
 
