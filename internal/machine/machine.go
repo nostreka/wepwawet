@@ -1890,6 +1890,50 @@ func (s *Server) routeDNSRecords() ([]dns.Record, error) {
 	return recs, nil
 }
 
+// SettleAbandonedUnits withdraws the DNS records and database permissions of
+// units abandoned with their machine. It is the central half of a retirement
+// no target can report; a failed attempt stays recorded for the next pass.
+func (s *Server) SettleAbandonedUnits(ctx context.Context) error {
+	items, err := s.store.UnsettledUnitAbandonments()
+	if err != nil {
+		return err
+	}
+	var problems []error
+	for _, item := range items {
+		if err := s.settleAbandonedUnit(ctx, item); err != nil {
+			problems = append(problems, fmt.Errorf("%s/%s: %w", item.Deployment, item.Unit, err))
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func (s *Server) settleAbandonedUnit(ctx context.Context, item store.UnitAbandonment) error {
+	payload, err := json.Marshal(target.Lifecycle{Deployment: item.Deployment, Unit: item.Unit})
+	if err != nil {
+		return err
+	}
+	lock, err := s.store.LockIssuerPolicy(item.TargetID)
+	if err != nil {
+		return err
+	}
+	_, err = s.lifecyclePolicy(ctx, item.TargetID, string(payload), false)
+	lock.Close()
+	if err != nil {
+		return err
+	}
+	if len(item.Routes) > 0 {
+		if s.dns == nil {
+			return errDNSNotConfigured
+		}
+		ctx, cancel := context.WithTimeout(ctx, dnsApplyTimeout)
+		defer cancel()
+		if err := s.dns.Apply(ctx, s.routeDNSRecords); err != nil {
+			return err
+		}
+	}
+	return s.store.SettleUnitAbandonment(item)
+}
+
 func (s *Server) purgeAuthority(ctx context.Context, op store.Operation) error {
 	var lifecycle target.Lifecycle
 	if err := json.Unmarshal([]byte(op.Step.Payload), &lifecycle); err != nil {

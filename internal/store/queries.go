@@ -1647,11 +1647,27 @@ func promotePurge(tx *sql.Tx, payload string) error {
 	if body.Deployment == "" || body.Unit == "" {
 		return errors.New("purge payload is missing deployment or unit")
 	}
-	updated, err := tx.Exec(`UPDATE units SET purged_at = ?,
+	if err := markPurged(tx, body); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM secret_instances
+		WHERE deployment_id = (SELECT id FROM deployments WHERE name = ?) AND unit = ?`,
+		body.Deployment, body.Unit); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM global_secret_unit_bindings
+		WHERE deployment_id = (SELECT id FROM deployments WHERE name = ?) AND unit = ?`,
+		body.Deployment, body.Unit)
+	return err
+}
+
+func markPurged(tx *sql.Tx, body lifecyclePayload) error {
+	purged := now()
+	updated, err := tx.Exec(`UPDATE units SET purged_at = ?, purge_started_at = COALESCE(purge_started_at, ?),
 		live_host_version = '', live_host_digest = ''
 		WHERE deployment_id = (SELECT id FROM deployments WHERE name = ?)
 		AND name = ? AND state = 'retired' AND retired_at IS NOT NULL
-		AND (stateless = 1 OR ?)`, now(), body.Deployment, body.Unit, body.RetainVolumes)
+		AND (stateless = 1 OR ?)`, purged, purged, body.Deployment, body.Unit, body.RetainVolumes)
 	if err != nil {
 		return err
 	}
@@ -1660,15 +1676,7 @@ func promotePurge(tx *sql.Tx, payload string) error {
 	} else if n == 0 {
 		return fmt.Errorf("unit %s/%s is not a purgeable retired unit", body.Deployment, body.Unit)
 	}
-	if _, err = tx.Exec(`DELETE FROM secret_instances
-		WHERE deployment_id = (SELECT id FROM deployments WHERE name = ?) AND unit = ?`,
-		body.Deployment, body.Unit); err != nil {
-		return err
-	}
-	_, err = tx.Exec(`DELETE FROM global_secret_unit_bindings
-		WHERE deployment_id = (SELECT id FROM deployments WHERE name = ?) AND unit = ?`,
-		body.Deployment, body.Unit)
-	return err
+	return nil
 }
 
 func clearActivation(tx *sql.Tx, operationID string) error {
