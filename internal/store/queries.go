@@ -555,6 +555,13 @@ func (s *Store) UnbindRepository(id int64) error {
 	if _, err := tx.Exec(`DELETE FROM product_artifacts WHERE repository_id = ?`, id); err != nil {
 		return err
 	}
+	// The guard left only the product's own reports pointing here. They stay as
+	// its history, without a deployment to be current in.
+	if _, err := tx.Exec(`UPDATE product_artifacts
+		SET deployment_repository_id = NULL, promotion_state = ?, updated_at = ?
+		WHERE deployment_repository_id = ?`, PromotionSuperseded, now(), id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM publisher_replacements WHERE repository_id = ?`, id); err != nil {
 		return err
 	}
@@ -582,7 +589,7 @@ func refuseUnbind(q querier, repository Repository) error {
 	if repository.DeploymentID != 0 {
 		return ErrRepositoryAttached
 	}
-	foreign, err := hasForeignArtifactReference(q, repository.ID)
+	foreign, err := hasForeignArtifactReference(q, repository)
 	if err != nil {
 		return err
 	}
@@ -605,11 +612,29 @@ func refuseUnbind(q querier, repository Repository) error {
 	return refuseUnbindInFlight(q, "", identity.DeploymentPath(repository.ProjectPath))
 }
 
-func hasForeignArtifactReference(q querier, id int64) (bool, error) {
-	var n int
-	err := q.QueryRow(`SELECT COUNT(*) FROM product_artifacts
-		WHERE deployment_repository_id = ? AND repository_id <> ?`, id, id).Scan(&n)
-	return n > 0, err
+// hasForeignArtifactReference reports a promotion into repository from anyone
+// but its own product. The product cannot go before its deployment child, so
+// its reports must not hold a detached child back.
+func hasForeignArtifactReference(q querier, repository Repository) (bool, error) {
+	repos, err := listRepositories(q)
+	if err != nil {
+		return false, err
+	}
+	for _, repo := range repos {
+		if repo.ID == repository.ID || deploymentChildOf(q, repo, repository) {
+			continue
+		}
+		var n int
+		if err := q.QueryRow(`SELECT COUNT(*) FROM product_artifacts
+			WHERE deployment_repository_id = ? AND repository_id = ?`,
+			repository.ID, repo.ID).Scan(&n); err != nil {
+			return false, err
+		}
+		if n > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // deploymentChildOf reports that child is the deployment child of product even

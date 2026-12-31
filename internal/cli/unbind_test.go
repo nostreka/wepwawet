@@ -194,10 +194,29 @@ func TestUnbindRevokesAuthoritiesAndBindRefusesReusedForgeID(t *testing.T) {
 	if _, err := database.SetArtifactPromotion(artifact.ID, child.ID, "", "web", store.PromotionCurrent, "", nil); err != nil {
 		t.Fatal(err)
 	}
+	// Catches: a product that ever promoted a build being impossible to unbind,
+	// its report blocking the child and the bound child blocking the product.
+	if err := database.CheckUnbind(child.ID); err != nil {
+		t.Fatalf("child unbind with its own product's artifact: %v", err)
+	}
+	other, err := database.BindRepository(store.Binding{
+		Forge: "onedev", ProjectPath: "jamie/other", ProjectID: 9001, DefaultBranch: "main",
+		TokenID: "other", TokenVerifier: "other", TokenAuthority: "other",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, _, err := database.RecordArtifact(other.ID, strings.Repeat("c", 40), "image", strings.Repeat("d", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.SetArtifactPromotion(foreign.ID, child.ID, "", "worker", store.PromotionCurrent, "", nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := database.CheckUnbind(child.ID); !errors.Is(err, store.ErrBindingHasDependents) {
 		t.Fatalf("child unbind with a foreign artifact: %v", err)
 	}
-	if _, err := database.SetArtifactPromotion(artifact.ID, bound.ID, "", "web", store.PromotionCurrent, "", nil); err != nil {
+	if err := database.UnbindRepository(other.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -217,6 +236,10 @@ func TestUnbindRevokesAuthoritiesAndBindRefusesReusedForgeID(t *testing.T) {
 	stderr.Reset()
 	if code := cli.Run([]string{"repository", "unbind", "--project", "jamie/site/deployment"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("child unbind exited %d: %s", code, stderr.String())
+	}
+	artifacts, err := openTestStore(t, env.database).ArtifactsBySource(bound.ID, strings.Repeat("a", 40))
+	if err != nil || len(artifacts) != 1 || artifacts[0].PromotionState != store.PromotionSuperseded {
+		t.Fatalf("child unbind did not settle the product's report: %+v %v", artifacts, err)
 	}
 
 	fake.missingPaths["jamie/site-renamed"] = true
