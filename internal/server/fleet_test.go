@@ -109,9 +109,9 @@ func TestFleetViewAuthenticatesGrantedReaderAndSeparatesNotices(t *testing.T) {
 		}
 	}
 
-	request := func(bearer string) *httptest.ResponseRecorder {
+	read := func(view, bearer string) *httptest.ResponseRecorder {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/views/fleet", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/views/"+view, nil)
 		if bearer != "" {
 			req.Header.Set("Authorization", "Bearer "+bearer)
 		}
@@ -119,9 +119,13 @@ func TestFleetViewAuthenticatesGrantedReaderAndSeparatesNotices(t *testing.T) {
 		handler.ServeHTTP(recorder, req)
 		return recorder
 	}
+	request := func(bearer string) *httptest.ResponseRecorder { return read("fleet", bearer) }
 	for name, bearer := range map[string]string{"repository token": issued.Value, "ungranted secret": "reader-credential", "no bearer": ""} {
 		if response := request(bearer); response.Code != http.StatusUnauthorized {
 			t.Fatalf("%s read the fleet: %d %s", name, response.Code, response.Body.String())
+		}
+		if response := read("operations", bearer); response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s read the operations: %d %s", name, response.Code, response.Body.String())
 		}
 	}
 	if err := database.GrantFleetReader("wepwawet-proof", "fleet-read"); err != nil {
@@ -129,6 +133,9 @@ func TestFleetViewAuthenticatesGrantedReaderAndSeparatesNotices(t *testing.T) {
 	}
 	if response := request("wrong-credential"); response.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong value read the fleet: %d", response.Code)
+	}
+	if response := read("operations", "reader-credential"); response.Code != http.StatusNotFound {
+		t.Fatalf("operations without a catalog returned %d: %s", response.Code, response.Body.String())
 	}
 	response := request("reader-credential")
 	if response.Code != http.StatusOK {

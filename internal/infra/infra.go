@@ -85,9 +85,12 @@ var (
 )
 
 type Catalog struct {
-	Revision    string       `json:"revision"`
-	Hosts       []string     `json:"hosts"`
-	Operations  []Operation  `json:"operations"`
+	Revision   string      `json:"revision"`
+	Hosts      []string    `json:"hosts"`
+	Operations []Operation `json:"operations"`
+	// Procedures are done by hand or in a shell. They are only for reading, so
+	// Lookup and Allows never see them.
+	Procedures  []Operation  `json:"procedures,omitempty"`
 	Playbooks   []string     `json:"playbooks"`
 	Automations []Automation `json:"automations"`
 }
@@ -96,6 +99,7 @@ type Operation struct {
 	Name     string   `json:"name"`
 	Summary  string   `json:"summary"`
 	Target   string   `json:"target"`
+	Hosts    []string `json:"hosts,omitempty"` // every machine of Target, when it names machines
 	Risk     string   `json:"risk"`
 	Status   string   `json:"status"`
 	Executor string   `json:"executor"`
@@ -108,13 +112,15 @@ type Step struct {
 	Mode    string  `json:"mode"`
 	Inputs  []Input `json:"inputs"`
 	Blocked string  `json:"blocked,omitempty"`
+	Reason  string  `json:"reason,omitempty"` // stable code for Blocked
 }
 
 type Input struct {
-	Name    string `json:"name"`
-	Prompt  string `json:"prompt"`
-	Host    bool   `json:"host"`
-	Pattern string `json:"pattern,omitempty"`
+	Name    string   `json:"name"`
+	Prompt  string   `json:"prompt"`
+	Host    bool     `json:"host"`
+	Pattern string   `json:"pattern,omitempty"`
+	Hosts   []string `json:"hosts,omitempty"` // what Pattern allows for a host input
 }
 
 type Automation struct {
@@ -171,14 +177,16 @@ func validSource(s string) bool {
 	return len(s) <= 512 && fs.ValidPath(s) && s != "." && source.MatchString(s)
 }
 
+func validHosts(hosts []string) bool {
+	return !slices.ContainsFunc(hosts, func(h string) bool { return !identifier.MatchString(h) })
+}
+
 func (c Catalog) Validate() error {
 	if !revision.MatchString(c.Revision) || len(c.Operations) == 0 || len(c.Playbooks) == 0 {
 		return ErrInvalid
 	}
-	for _, h := range c.Hosts {
-		if !identifier.MatchString(h) {
-			return ErrInvalid
-		}
+	if !validHosts(c.Hosts) {
+		return ErrInvalid
 	}
 	books := map[string]bool{}
 	for _, p := range c.Playbooks {
@@ -193,10 +201,12 @@ func (c Catalog) Validate() error {
 		}
 	}
 	names := map[string]bool{}
-	for _, o := range c.Operations {
+	for i, o := range slices.Concat(c.Operations, c.Procedures) {
+		procedure := i >= len(c.Operations)
 		if names[o.Name] || !identifier.MatchString(o.Name) || o.Summary == "" || o.Target == "" ||
 			o.Runbook != "" && !validSource(o.Runbook) ||
-			!slices.Contains([]string{"ansible", "terraform", "shell"}, o.Executor) ||
+			!slices.Contains([]string{"ansible", "terraform", "shell"}, o.Executor) && !(procedure && o.Executor == "manual") ||
+			!validHosts(o.Hosts) ||
 			o.Status != "approved" && o.Status != "check-only" ||
 			!slices.Contains([]string{"low", "medium", "high", "critical"}, o.Risk) {
 			return ErrInvalid
@@ -209,13 +219,14 @@ func (c Catalog) Validate() error {
 		}
 		modes := map[string]bool{}
 		for _, step := range o.Steps {
-			if !mode(step.Mode) || modes[step.Mode] || step.Mode == "apply" && o.Status != "approved" {
+			if !mode(step.Mode) || modes[step.Mode] || step.Mode == "apply" && o.Status != "approved" ||
+				procedure && step.Blocked == "" || step.Reason != "" && (step.Blocked == "" || !identifier.MatchString(step.Reason)) {
 				return ErrInvalid
 			}
 			modes[step.Mode] = true
 			seen := map[string]bool{}
 			for _, in := range step.Inputs {
-				if !identifier.MatchString(in.Name) || seen[in.Name] || len(in.Pattern) > 1024 {
+				if !identifier.MatchString(in.Name) || seen[in.Name] || len(in.Pattern) > 1024 || !validHosts(in.Hosts) {
 					return ErrInvalid
 				}
 				seen[in.Name] = true
@@ -271,6 +282,11 @@ func (i Input) Accepts(value string) bool {
 	return err == nil && ok
 }
 
+// HostParameter reports whether a request parameter names a machine.
+func HostParameter(name string) bool {
+	return name != "NOSOP_PACKAGES" && name != "NOSOP_REMOTE_USER"
+}
+
 func (c Catalog) Allows(r Request) bool {
 	if c.Revision != r.Revision || r.Validate() != nil {
 		return false
@@ -288,7 +304,7 @@ func (c Catalog) Allows(r Request) bool {
 			if v == "" || !i.Accepts(v) {
 				return false
 			}
-			if i.Host || i.Name != "NOSOP_PACKAGES" && i.Name != "NOSOP_REMOTE_USER" {
+			if i.Host || HostParameter(i.Name) {
 				if !slices.Contains(c.Hosts, v) {
 					return false
 				}

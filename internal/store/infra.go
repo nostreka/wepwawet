@@ -282,15 +282,31 @@ func (s *Store) LatestInfraTrigger(book string) (*infra.Event, error) {
 	return &event, nil
 }
 
-func (s *Store) InfraHistory(name, book string, offset int) ([]InfraRun, error) {
-	rows, err := s.db.Query(`SELECT target_id,executor_id,started,finished,op,status,body,result FROM (
- SELECT target_id,executor_id,started_at AS started,'' AS finished,'' AS op,'' AS status,event AS body,'' AS result
+// infraRuns unites reported runs with the work submitted in the cockpit.
+const infraRuns = `SELECT target_id,executor_id,started_at AS started,'' AS finished,'' AS op,'' AS status,event AS body,'' AS result
  FROM infra_events
  UNION ALL
  SELECT o.target_id,o.executor_id,o.created_at,o.updated_at,o.id,o.status,r.request,COALESCE(s.result,'')
- FROM infra_reviews r JOIN operations o ON o.id=r.operation_id JOIN steps s ON s.operation_id=o.id AND s.step_key='execute'
+ FROM infra_reviews r JOIN operations o ON o.id=r.operation_id JOIN steps s ON s.operation_id=o.id AND s.step_key='execute'`
+
+func (s *Store) InfraHistory(name, book string, offset int) ([]InfraRun, error) {
+	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result FROM (`+infraRuns+`
  ) WHERE (?='' OR json_extract(body,'$.name')=?) AND (?='' OR json_extract(body,'$.playbook')=?)
  ORDER BY started DESC,target_id,executor_id,json_extract(body,'$.id') LIMIT 51 OFFSET ?`, name, name, book, book, max(0, offset))
+}
+
+// latestInfraRuns returns the newest run of every operation or playbook in
+// each mode.
+func (s *Store) latestInfraRuns() ([]InfraRun, error) {
+	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result FROM (
+ SELECT *,ROW_NUMBER() OVER (
+  PARTITION BY COALESCE(json_extract(body,'$.name'),''),COALESCE(json_extract(body,'$.playbook'),''),json_extract(body,'$.mode')
+  ORDER BY started DESC,target_id,executor_id,json_extract(body,'$.id')) AS newest
+ FROM (` + infraRuns + `)) WHERE newest=1 ORDER BY started DESC,target_id,executor_id`)
+}
+
+func (s *Store) readInfraRuns(query string, args ...any) ([]InfraRun, error) {
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

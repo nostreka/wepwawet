@@ -14,14 +14,8 @@ import (
 // bearer is one consumer deployment's own declared generated password, so no
 // repository bearer, owner session or machine certificate authorizes it.
 func (s *Server) fleetView(w http.ResponseWriter, r *http.Request) {
-	reader, err := s.authenticateFleetReader(r)
-	if err != nil {
-		s.log.Error("fleet reader lookup failed", "error", err)
-		writeError(w, http.StatusServiceUnavailable, "fleet readers cannot be verified")
-		return
-	}
-	if reader.Deployment == "" {
-		writeError(w, http.StatusUnauthorized, "unauthorized")
+	reader, ok := s.requireFleetReader(w, r)
+	if !ok {
 		return
 	}
 	view, err := s.store.FleetView()
@@ -31,6 +25,40 @@ func (s *Server) fleetView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, view.Document())
+}
+
+// operationsView serves the infrastructure operations and their last known
+// runs to the same readers. Nothing here can start one.
+func (s *Server) operationsView(w http.ResponseWriter, r *http.Request) {
+	reader, ok := s.requireFleetReader(w, r)
+	if !ok {
+		return
+	}
+	view, err := s.store.OperationsView()
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "no infrastructure catalog has been reported")
+		return
+	}
+	if err != nil {
+		s.log.Error("operations view failed", "reader", reader.Deployment, "error", err)
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) requireFleetReader(w http.ResponseWriter, r *http.Request) (store.FleetReader, bool) {
+	reader, err := s.authenticateFleetReader(r)
+	if err != nil {
+		s.log.Error("fleet reader lookup failed", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "fleet readers cannot be verified")
+		return reader, false
+	}
+	if reader.Deployment == "" {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return reader, false
+	}
+	return reader, true
 }
 
 // authenticateFleetReader compares the presented bearer with the current
