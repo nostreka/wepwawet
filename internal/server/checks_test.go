@@ -227,3 +227,108 @@ func TestRevokedCheckNeverReachesTheExecutor(t *testing.T) {
 	code, _ = f.call("GET", "panel-credential", id, nil)
 	f.want("read without any grant", code, 401)
 }
+
+// Catches: an apply that runs without its own grant, or under a grant for
+// another operation, catalog revision or host, and an apply grant that widens
+// what the same credential may check.
+func TestApplyNeedsItsOwnPinnedGrant(t *testing.T) {
+	f := newCheckFixture(t)
+	apply := func(change func(map[string]any)) map[string]any {
+		return f.request(func(b map[string]any) {
+			b["mode"] = "apply"
+			if change != nil {
+				change(b)
+			}
+		})
+	}
+	code, _ := f.call("PUT", "panel-credential", uuid.NewString(), apply(nil))
+	f.want("apply with only a verify grant", code, 403)
+	current := f.catalog.Revision
+	for name, grant := range map[string][4]string{
+		"other revision":    {"disk-health", strings.Repeat("c", 40), "NOSOP_LIMIT", "oak"},
+		"unknown operation": {"host-docker", current, "NOSOP_LIMIT", "oak"},
+		"host out of scope": {"disk-health", current, "NOSOP_LIMIT", "ash"},
+		"other input":       {"disk-health", current, "NOSOP_HOST", "oak"},
+		"not a host input":  {"disk-health", current, "NOSOP_REMOTE_USER", "oak"},
+	} {
+		if err := f.db.GrantApply("panel", "checks", grant[0], grant[1], grant[2], grant[3]); err == nil {
+			t.Fatalf("granted %s", name)
+		}
+	}
+	for _, deployment := range []string{"panel", "portal"} {
+		if err := f.db.GrantApply(deployment, "checks", "disk-health", current, "NOSOP_LIMIT", "oak"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, _ = f.call("PUT", "panel-credential", uuid.NewString(), apply(func(b map[string]any) { b["parameters"] = map[string]string{"NOSOP_LIMIT": "elm"} }))
+	f.want("apply on another host", code, 403)
+	code, _ = f.call("PUT", "portal-credential", uuid.NewString(), f.request(nil))
+	f.want("verify with only an apply grant", code, 403)
+
+	id, body := uuid.NewString(), apply(nil)
+	for range 2 {
+		code, run := f.call("PUT", "panel-credential", id, body)
+		if f.want("granted apply", code, 200); run.Status != "queued" || run.Mode != "apply" {
+			t.Fatalf("apply: %+v", run)
+		}
+	}
+	step, err := f.db.ClaimNextExecutorStep("hickory", "jamie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.CompleteStepForExecutor("hickory", "jamie", step.OperationID, step.StepKey, store.StatusSucceeded, `{"status":"succeeded","changed":1}`); err != nil {
+		t.Fatal(err)
+	}
+	code, run := f.call("PUT", "panel-credential", id, body)
+	if f.want("delivery after the result", code, 200); run.Status != "succeeded" {
+		t.Fatalf("result: %+v", run)
+	}
+	if step, err := f.db.ClaimNextExecutorStep("hickory", "jamie"); err == nil {
+		t.Fatalf("a repeated delivery queued %+v", step)
+	}
+
+	f.publish("b")
+	code, _ = f.call("PUT", "panel-credential", uuid.NewString(), apply(nil))
+	f.want("new revision under the old grant", code, 403)
+	code, _ = f.call("PUT", "panel-credential", uuid.NewString(), apply(func(b map[string]any) { b["revision"] = current }))
+	f.want("granted revision after the catalog moved", code, 412)
+}
+
+// Catches: a waiting apply that reaches the executor after its grant was
+// withdrawn or moved, or after the catalog changed.
+func TestWaitingApplyIsCheckedAgainBeforeItRuns(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*checkFixture) error
+		reason string
+	}{
+		"revoked": {func(f *checkFixture) error { return f.db.RevokeCheck("panel", "disk-health", "apply") }, infra.ReasonAccessRevoked},
+		"granted for another host": {func(f *checkFixture) error {
+			return f.db.GrantApply("panel", "checks", "disk-health", f.catalog.Revision, "NOSOP_LIMIT", "elm")
+		}, infra.ReasonAccessRevoked},
+		"catalog moved": {func(f *checkFixture) error { f.publish("b"); return nil }, "revision_changed"},
+		"operation changed at the same revision": {func(f *checkFixture) error {
+			f.catalog.Operations[0].Risk = "high"
+			return f.db.RecordInfraCatalog("hickory", "jamie", f.catalog)
+		}, "revision_changed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCheckFixture(t)
+			if err := f.db.GrantApply("panel", "checks", "disk-health", f.catalog.Revision, "NOSOP_LIMIT", "oak"); err != nil {
+				t.Fatal(err)
+			}
+			id := uuid.NewString()
+			code, _ := f.call("PUT", "panel-credential", id, f.request(func(b map[string]any) { b["mode"] = "apply" }))
+			f.want("request", code, 200)
+			if err := c.change(f); err != nil {
+				t.Fatal(err)
+			}
+			if step, err := f.db.ClaimNextExecutorStep("hickory", "jamie"); err == nil {
+				t.Fatalf("the executor received %+v", step)
+			}
+			code, run := f.call("GET", "panel-credential", id, nil)
+			if f.want("read", code, 200); run.Status != "rejected" || run.Reason != c.reason {
+				t.Fatalf("got %+v, want reason %s", run, c.reason)
+			}
+		})
+	}
+}

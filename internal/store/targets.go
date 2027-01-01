@@ -859,7 +859,7 @@ func (s *Store) ClaimNextExecutorStep(targetID, executorID string) (Step, error)
 	}
 	step, err := scanOpenStep(tx, targetID, executorID, StatusQueued)
 	for err == nil {
-		rejected, rejectErr := rejectUngrantedCheck(tx, step)
+		rejected, rejectErr := rejectUngrantedRequest(tx, step)
 		if rejectErr != nil {
 			return Step{}, rejectErr
 		}

@@ -135,7 +135,9 @@ usage:
       --project <forge/path> --source-commit <40hex> [--package <path>])
       [--unit <name> | --installation <name>] [--target <id>]
   wepwawet requester grant --deployment <name> --secret <id> --operation <name> --mode check|verify
-  wepwawet requester revoke --deployment <name> --operation <name> --mode check|verify
+  wepwawet requester grant --deployment <name> --secret <id> --operation <name> --mode apply
+      --revision <40hex> --host <input>=<value>
+  wepwawet requester revoke --deployment <name> --operation <name> --mode check|verify|apply
   wepwawet requester list
   wepwawet artifact import --family <name> --version <name> --variant <name>
       (--from-url <url> | --file <path>) [--vendor <name>] [--upstream-checksum sha256:<64hex>]

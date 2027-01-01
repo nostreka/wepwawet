@@ -73,7 +73,7 @@ such as `https://github.com/<owner>/<repository>/blob`.
 - **Automations** distinguishes a trigger that runs Ansible from a service
   that Ansible installs. These records come from `catalog/automations.yml`.
   An unlisted trigger is unknown. A declared schedule does not prove execution.
-- **Run history** includes cockpit work, [checks requested by other
+- **Run history** includes cockpit work, [work requested by other
   services](repositories-revisions-and-delivery.md#requested-checks) with the
   requesting deployment, reported CLI runs and direct playbook
   receipts. A check can predict changes. A missing count means the tool did
