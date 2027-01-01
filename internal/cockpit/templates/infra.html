@@ -44,7 +44,7 @@
 </div>{{end}}
 {{else if eq .Tab "history"}}
 <div class="section-heading"><h2>Infrastructure runs</h2>{{if or .Book .Name}}<a class="nk-link" href="/operations/infra?tab=history">All runs</a>{{end}}</div>
-<p class="muted">Cockpit submissions, checks requested by other services and completed runs reported by nosop or the Ansible callback. Offline controllers may still have local records.</p>
+<p class="muted">Cockpit submissions, work requested by other services and completed runs reported by nosop or the Ansible callback. Offline controllers may still have local records.</p>
 {{if .Book}}<p>Direct playbook runs · <code>{{.Book}}</code></p>{{end}}
 {{if .Name}}<p>Operation · <code>{{.Name}}</code></p>{{end}}
 {{if .History}}<div class="operation-list">

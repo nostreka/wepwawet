@@ -471,8 +471,8 @@ confirm or start anything:
 
 A deployment can also be allowed to start a check and read its result, for
 example for a dashboard that offers **Check now**. This is a separate grant for
-one operation in `check` or `verify` mode. `apply` cannot be granted, and a
-fleet reader gains nothing here. The credential is a declared secret of the
+one operation in `check` or `verify` mode. It never covers `apply`, which needs
+[its own grant](#requested-apply), and a fleet reader gains nothing here. The credential is a declared secret of the
 same kind as for the fleet read view:
 
 ```sh
@@ -521,9 +521,35 @@ Refused requests leave no record:
 | `422` | The catalog does not allow the mode or the parameters |
 | `503` | The controller runs something else, or credentials cannot be verified; try again |
 
-Revoking a grant also rejects a check that no executor has taken yet. One that
+Revoking a grant also rejects a request that no executor has taken yet. One that
 is already running finishes. A deployment without any grant left cannot read
 its earlier checks. They stay in the cockpit's run history.
+
+### Requested apply
+
+A deployment can be allowed to start one exact change. The grant names the
+operation, the catalog revision and the one host it may touch:
+
+```sh
+wepwawet requester grant --deployment example-panel --secret wepwawet-checks --operation disk-health --mode apply --revision <40hex> --host NOSOP_LIMIT=node1
+wepwawet requester revoke --deployment example-panel --operation disk-health --mode apply
+```
+
+The current catalog must have that revision, allow the apply and declare the
+host as its only input. An operation with further inputs cannot be granted. A
+deployment holds one apply grant per operation, and a new one replaces it. The
+grant allows repeated requests until you revoke it or the catalog gets another
+revision. It does not include `check` or `verify`.
+
+The request is the same `PUT` with `"mode":"apply"`, the granted revision and
+exactly the granted parameter. Anything else gets `403`. When the executor asks
+for the work, the grant and the catalog are checked again. A withdrawn or
+replaced grant rejects the waiting request with `access_revoked`, a changed or
+outdated catalog with `revision_changed`.
+
+After the grant was revoked or replaced, sending an old request again gets
+`403` even if it ran. Read its result with `GET`, which works while the
+deployment holds any grant. A `failed` apply may have changed the host.
 
 ## Registry protection view
 

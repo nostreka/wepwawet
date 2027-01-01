@@ -67,9 +67,10 @@ operation name, exact revision, mode and public inputs cross the queue. The
 controller obtains the commands from its own checkout. Completed CLI
 observations cannot enqueue work or complete a cockpit operation.
 A granted deployment enters the same queue through `/api/v1/checks/{id}`,
-limited to `check` and `verify`. The store decides its grant, request identity
-and queue entry in one transaction, and checks the grant again when the
-executor claims the step.
+limited to `check` and `verify` unless a separate grant pins one `apply` to its
+operation, catalog revision and host. The store decides the grant, request
+identity and queue entry in one transaction, and checks the grant again when the
+executor claims the step. For an `apply` it also checks the catalog again.
 
 ## State and execution flow
 
