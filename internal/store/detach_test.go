@@ -12,8 +12,8 @@ import (
 )
 
 // Catches: detach while a unit is still live or an operation is running, and
-// a completed detach leaving desired attachment or a new deployment identity
-// on reattach.
+// a completed detach leaving desired attachment, protected registry images or a
+// new deployment identity on reattach.
 func TestDetachRefusesUnpurgedUnitAndReusesIdentity(t *testing.T) {
 	database, err := store.Open(filepath.Join(t.TempDir(), "wepwawet.db"))
 	if err != nil {
@@ -50,6 +50,7 @@ func TestDetachRefusesUnpurgedUnitAndReusesIdentity(t *testing.T) {
 		DocumentSHA:  "doc2",
 		Detail:       `{}`,
 		Units:        []store.Unit{unit},
+		Artifacts:    []store.ArtifactPin{{PackagePath: "git.example.com/jamie/site/image", Digest: "sha256:1", Service: "web"}},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +82,26 @@ func TestDetachRefusesUnpurgedUnitAndReusesIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	pins := func() int {
+		t.Helper()
+		view, err := database.RegistryProtection("dogwood")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(view.Pins)
+	}
+	if got := pins(); got != 1 {
+		t.Fatalf("attached deployment protects %d images, want 1", got)
+	}
 	detached, err := database.DetachDeployment(attached.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if detached.DeploymentID != 0 || detached.May(store.CapabilityRevisions) {
 		t.Fatalf("detach left submission attached: %+v", detached)
+	}
+	if got := pins(); got != 0 {
+		t.Fatalf("detached deployment still protects %d images", got)
 	}
 	again, err := database.DetachDeployment(attached.ID)
 	if err != nil || again.ID != detached.ID {
