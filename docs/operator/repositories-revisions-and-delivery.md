@@ -464,8 +464,66 @@ confirm or start anything:
   A direct playbook run carries only its `playbook`, which several operations
   can share. A run without `hosts` named no exact machines. A missing entry
   means that no run was recorded, not that none happened. A successful run does
-  not prove current health.
+  not prove current health. `requested_by` names the deployment behind a run of
+  origin `service`.
 
+## Requested checks
+
+A deployment can also be allowed to start a check and read its result, for
+example for a dashboard that offers **Check now**. This is a separate grant for
+one operation in `check` or `verify` mode. `apply` cannot be granted, and a
+fleet reader gains nothing here. The credential is a declared secret of the
+same kind as for the fleet read view:
+
+```sh
+wepwawet requester grant --deployment example-panel --secret wepwawet-checks --operation disk-health --mode verify
+wepwawet requester list
+wepwawet requester revoke --deployment example-panel --operation disk-health --mode verify
+```
+
+The requester chooses a new UUID and sends the request under it:
+
+```http
+PUT /api/v1/checks/3f0c1f2e-7c55-4f0e-9a51-0f1f6f3c2b11
+Authorization: Bearer <value>
+
+{"revision":"<40hex>","name":"disk-health","mode":"verify",
+ "parameters":{"NOSOP_LIMIT":"node1"},"expires":"2027-01-01T12:05:00Z"}
+```
+
+`revision` and the allowed `parameters` come from the operations view. `expires`
+is at most fifteen minutes ahead. The executor does not start a check after it.
+`PUT` and `GET /api/v1/checks/<id>` return the same document: the request,
+`requested_by`, `requested_at`, `finished_at`, `status`, `reason` and the change
+counts the tool reported. It never contains command output.
+
+If an answer is lost, send the same request again or read it with `GET`. The
+same ID with the same content never starts a second run, also after it expired.
+Use a new ID for a new check.
+
+| `status` | Meaning |
+|---|---|
+| `queued`, `running` | Not finished yet. |
+| `succeeded` | Every command of the step succeeded. |
+| `failed` | It started and failed or was interrupted. What it did is not known from here. |
+| `rejected` | Nothing ran. `reason` is `revision_changed`, `invalid_input`, `access_revoked` or `unavailable`, which includes an expired request and a checkout in use by the CLI. |
+
+Refused requests leave no record:
+
+| HTTP | Cause |
+|---|---|
+| `400` | Malformed request, unknown field or parameter, or `expires` too far ahead |
+| `401`, `403` | No grant for this credential, or none for this operation and mode |
+| `404` | No such check of this deployment, or no catalog yet |
+| `409` | The ID belongs to a different request |
+| `410` | Already expired |
+| `412` | The catalog has another revision or is older than fifteen minutes |
+| `422` | The catalog does not allow the mode or the parameters |
+| `503` | The controller runs something else, or credentials cannot be verified; try again |
+
+Revoking a grant also rejects a check that no executor has taken yet. One that
+is already running finishes. A deployment without any grant left cannot read
+its earlier checks. They stay in the cockpit's run history.
 
 ## Registry protection view
 

@@ -858,6 +858,23 @@ func (s *Store) ClaimNextExecutorStep(targetID, executorID string) (Step, error)
 		return Step{}, err
 	}
 	step, err := scanOpenStep(tx, targetID, executorID, StatusQueued)
+	for err == nil {
+		rejected, rejectErr := rejectUngrantedCheck(tx, step)
+		if rejectErr != nil {
+			return Step{}, rejectErr
+		}
+		if !rejected {
+			break
+		}
+		step, err = scanOpenStep(tx, targetID, executorID, StatusQueued)
+	}
+	if errors.Is(err, ErrNotFound) && running.OperationID == "" {
+		// Keep what was just rejected.
+		if err := tx.Commit(); err != nil {
+			return Step{}, err
+		}
+		return Step{}, ErrNotFound
+	}
 	if errors.Is(err, ErrNotFound) && running.OperationID != "" {
 		return running, tx.Commit()
 	}

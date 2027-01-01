@@ -44,14 +44,14 @@
 </div>{{end}}
 {{else if eq .Tab "history"}}
 <div class="section-heading"><h2>Infrastructure runs</h2>{{if or .Book .Name}}<a class="nk-link" href="/operations/infra?tab=history">All runs</a>{{end}}</div>
-<p class="muted">Cockpit submissions and completed runs reported by nosop or the Ansible callback. Offline controllers may still have local records.</p>
+<p class="muted">Cockpit submissions, checks requested by other services and completed runs reported by nosop or the Ansible callback. Offline controllers may still have local records.</p>
 {{if .Book}}<p>Direct playbook runs · <code>{{.Book}}</code></p>{{end}}
 {{if .Name}}<p>Operation · <code>{{.Name}}</code></p>{{end}}
 {{if .History}}<div class="operation-list">
 {{range .History}}
 <article class="operation-row infra-run" id="run-{{.ID}}">
 <div>
-<p class="nk-section-label">{{.Origin}} · {{.Target}} / {{.Executor}}</p>
+<p class="nk-section-label">{{.Origin}}{{with .RequestedBy}} {{.}}{{end}} · {{.Target}} / {{.Executor}}</p>
 <h3>{{if .Name}}<a href="/operations/infra?tab=run&select={{.Name}}">{{.Name}}</a>{{else}}<a href="/operations/infra?select={{.Playbook}}">{{.Playbook}}</a>{{end}} · {{.Mode}}</h3>
 {{if .Hosts}}<p>Hosts{{range .Hosts}} <code>{{.}}</code>{{end}}</p>{{end}}
 {{range $key,$value:=.Parameters}}<p><code>{{$key}} = {{$value}}</code></p>{{end}}
