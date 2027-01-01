@@ -23,15 +23,16 @@ type OperationsView struct {
 // OperationLastRun is the newest run with one Name or Playbook and Mode. A
 // playbook can belong to several operations, and the run does not say which.
 type OperationLastRun struct {
-	Name     string `json:"name,omitempty"`
-	Playbook string `json:"playbook,omitempty"`
-	Mode     string `json:"mode"`
-	Origin   string `json:"origin"`
-	Revision string `json:"revision,omitempty"`
-	Started  string `json:"started"`
-	Finished string `json:"finished,omitempty"` // absent while it waits or runs
-	Status   string `json:"status"`
-	Reason   string `json:"reason,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Playbook    string `json:"playbook,omitempty"`
+	Mode        string `json:"mode"`
+	Origin      string `json:"origin"`
+	RequestedBy string `json:"requested_by,omitempty"` // the deployment behind origin "service"
+	Revision    string `json:"revision,omitempty"`
+	Started     string `json:"started"`
+	Finished    string `json:"finished,omitempty"` // absent while it waits or runs
+	Status      string `json:"status"`
+	Reason      string `json:"reason,omitempty"`
 	// Hosts are the machines the run is known to have covered. Without them the
 	// run named no exact machines.
 	Hosts   []string `json:"hosts"`
@@ -61,7 +62,7 @@ func (s *Store) OperationsView() (OperationsView, error) {
 			}
 		}
 		slices.Sort(hosts)
-		view.LatestRuns = append(view.LatestRuns, OperationLastRun{Name: run.Name, Playbook: run.Playbook, Mode: run.Mode, Origin: run.Origin,
+		view.LatestRuns = append(view.LatestRuns, OperationLastRun{Name: run.Name, Playbook: run.Playbook, Mode: run.Mode, Origin: run.Origin, RequestedBy: run.RequestedBy,
 			Revision: run.Revision, Started: run.Started, Finished: run.Finished, Status: run.Status, Reason: run.Reason, Hosts: hosts,
 			Changed: run.Changed, Added: run.Added, Removed: run.Removed})
 	}

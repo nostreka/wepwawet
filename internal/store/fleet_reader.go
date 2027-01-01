@@ -19,13 +19,26 @@ type FleetReader struct {
 // value Wepwawet can both deliver to the consumer and verify on request.
 // Granting again replaces the previous secret selection.
 func (s *Store) GrantFleetReader(deployment, secret string) error {
-	repository, err := s.RepositoryByDeployment(deployment)
+	deploymentID, err := s.verifiableSecret(deployment, secret)
 	if err != nil {
 		return err
 	}
+	_, err = s.db.Exec(`INSERT INTO fleet_readers (deployment_id, secret_id, granted_at) VALUES (?, ?, ?)
+		ON CONFLICT (deployment_id) DO UPDATE SET secret_id = excluded.secret_id, granted_at = excluded.granted_at`,
+		deploymentID, secret, now())
+	return err
+}
+
+// verifiableSecret returns the deployment's ID when secret is one Wepwawet can
+// both deliver to it and verify on request.
+func (s *Store) verifiableSecret(deployment, secret string) (int64, error) {
+	repository, err := s.RepositoryByDeployment(deployment)
+	if err != nil {
+		return 0, err
+	}
 	declarations, err := secretDeclarations(s.db, repository.DeploymentID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, declaration := range declarations {
 		if declaration.SecretID != secret {
@@ -33,14 +46,11 @@ func (s *Store) GrantFleetReader(deployment, secret string) error {
 		}
 		if declaration.Source != SecretSourceGenerated || declaration.Type != SecretTypePassword ||
 			declaration.Scope != ScopeDeployment || declaration.State != SecretActive {
-			return fmt.Errorf("secret %s of %s must be an active generated deployment-scoped password", secret, deployment)
+			return 0, fmt.Errorf("secret %s of %s must be an active generated deployment-scoped password", secret, deployment)
 		}
-		_, err := s.db.Exec(`INSERT INTO fleet_readers (deployment_id, secret_id, granted_at) VALUES (?, ?, ?)
-			ON CONFLICT (deployment_id) DO UPDATE SET secret_id = excluded.secret_id, granted_at = excluded.granted_at`,
-			repository.DeploymentID, secret, now())
-		return err
+		return repository.DeploymentID, nil
 	}
-	return fmt.Errorf("secret %s is not declared by %s", secret, deployment)
+	return 0, fmt.Errorf("secret %s is not declared by %s", secret, deployment)
 }
 
 // RevokeFleetReader withdraws the deployment's fleet read grant.

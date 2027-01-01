@@ -65,9 +65,8 @@ func (s *Server) requireFleetReader(w http.ResponseWriter, r *http.Request) (sto
 // authority generation of every granted reader's secret. An absent generation
 // simply does not match; an unreachable authority is an error, never a match.
 func (s *Server) authenticateFleetReader(r *http.Request) (store.FleetReader, error) {
-	presented, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	presented = strings.TrimSpace(presented)
-	if !found || presented == "" {
+	presented := presentedBearer(r)
+	if presented == "" {
 		return store.FleetReader{}, nil
 	}
 	readers, err := s.store.FleetReaders()
@@ -75,16 +74,25 @@ func (s *Server) authenticateFleetReader(r *http.Request) (store.FleetReader, er
 		return store.FleetReader{}, err
 	}
 	for _, reader := range readers {
-		value, err := s.authority.ReadValue(r.Context(), authority.SecretPath(reader.Deployment, reader.Secret, ""))
-		if errors.Is(err, authority.ErrAbsent) || (err == nil && value == "") {
-			continue
-		}
-		if err != nil {
-			return store.FleetReader{}, err
-		}
-		if subtle.ConstantTimeCompare([]byte(value), []byte(presented)) == 1 {
-			return reader, nil
+		if match, err := s.isSecret(r, reader.Deployment, reader.Secret, presented); err != nil || match {
+			return reader, err
 		}
 	}
 	return store.FleetReader{}, nil
+}
+
+func presentedBearer(r *http.Request) string {
+	presented, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(presented)
+}
+
+func (s *Server) isSecret(r *http.Request, deployment, secret, presented string) (bool, error) {
+	value, err := s.authority.ReadValue(r.Context(), authority.SecretPath(deployment, secret, ""))
+	if errors.Is(err, authority.ErrAbsent) || (err == nil && value == "") {
+		return false, nil
+	}
+	return err == nil && subtle.ConstantTimeCompare([]byte(value), []byte(presented)) == 1, err
 }

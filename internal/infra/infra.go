@@ -144,6 +144,10 @@ type Request struct {
 	Expires    string            `json:"expires,omitempty"`
 }
 
+// ReasonAccessRevoked rejects a check whose requester lost its grant before an
+// executor took it.
+const ReasonAccessRevoked = "access_revoked"
+
 type Result struct {
 	Status  string `json:"status"`
 	Reason  string `json:"reason,omitempty"`
@@ -176,6 +180,9 @@ func validID(s string) bool {
 func validSource(s string) bool {
 	return len(s) <= 512 && fs.ValidPath(s) && s != "." && source.MatchString(s)
 }
+
+// ValidName reports whether s can name a catalog operation.
+func ValidName(s string) bool { return identifier.MatchString(s) }
 
 func validHosts(hosts []string) bool {
 	return !slices.ContainsFunc(hosts, func(h string) bool { return !identifier.MatchString(h) })
@@ -319,7 +326,7 @@ func (r Result) Validate() error {
 	if r.Status != "succeeded" && r.Status != "rejected" && r.Status != "failed" {
 		return ErrInvalid
 	}
-	if r.Status == "succeeded" && r.Reason != "" || !slices.Contains([]string{"", "revision_changed", "invalid_input", "unavailable", "execution_failed"}, r.Reason) {
+	if r.Status == "succeeded" && r.Reason != "" || !slices.Contains([]string{"", "revision_changed", "invalid_input", "unavailable", "execution_failed", ReasonAccessRevoked}, r.Reason) {
 		return ErrInvalid
 	}
 	return counts(r.Changed, r.Added, r.Removed)

@@ -258,6 +258,7 @@ func canonicalInfraResult(status, raw string) (string, error) {
 type InfraRun struct {
 	infra.Event
 	Target, Executor, OperationID, Reason string
+	RequestedBy                           string // the deployment that asked, if it was not the owner
 	Parameters                            map[string]string
 }
 
@@ -282,15 +283,17 @@ func (s *Store) LatestInfraTrigger(book string) (*infra.Event, error) {
 	return &event, nil
 }
 
-// infraRuns unites reported runs with the work submitted in the cockpit.
-const infraRuns = `SELECT target_id,executor_id,started_at AS started,'' AS finished,'' AS op,'' AS status,event AS body,'' AS result
+// infraRuns unites reported runs with the work submitted in the cockpit or
+// requested by a granted deployment.
+const infraRuns = `SELECT target_id,executor_id,started_at AS started,'' AS finished,'' AS op,'' AS status,event AS body,'' AS result,'' AS requester
  FROM infra_events
  UNION ALL
- SELECT o.target_id,o.executor_id,o.created_at,o.updated_at,o.id,o.status,r.request,COALESCE(s.result,'')
- FROM infra_reviews r JOIN operations o ON o.id=r.operation_id JOIN steps s ON s.operation_id=o.id AND s.step_key='execute'`
+ SELECT o.target_id,o.executor_id,o.created_at,o.updated_at,o.id,o.status,r.request,COALESCE(s.result,''),COALESCE(d.name,'')
+ FROM infra_reviews r JOIN operations o ON o.id=r.operation_id JOIN steps s ON s.operation_id=o.id AND s.step_key='execute'
+ LEFT JOIN deployments d ON d.id=r.requester_id`
 
 func (s *Store) InfraHistory(name, book string, offset int) ([]InfraRun, error) {
-	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result FROM (`+infraRuns+`
+	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result,requester FROM (`+infraRuns+`
  ) WHERE (?='' OR json_extract(body,'$.name')=?) AND (?='' OR json_extract(body,'$.playbook')=?)
  ORDER BY started DESC,target_id,executor_id,json_extract(body,'$.id') LIMIT 51 OFFSET ?`, name, name, book, book, max(0, offset))
 }
@@ -298,7 +301,7 @@ func (s *Store) InfraHistory(name, book string, offset int) ([]InfraRun, error) 
 // latestInfraRuns returns the newest run of every operation or playbook in
 // each mode.
 func (s *Store) latestInfraRuns() ([]InfraRun, error) {
-	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result FROM (
+	return s.readInfraRuns(`SELECT target_id,executor_id,started,finished,op,status,body,result,requester FROM (
  SELECT *,ROW_NUMBER() OVER (
   PARTITION BY COALESCE(json_extract(body,'$.name'),''),COALESCE(json_extract(body,'$.playbook'),''),json_extract(body,'$.mode')
   ORDER BY started DESC,target_id,executor_id,json_extract(body,'$.id')) AS newest
@@ -315,7 +318,7 @@ func (s *Store) readInfraRuns(query string, args ...any) ([]InfraRun, error) {
 	for rows.Next() {
 		var r InfraRun
 		var raw, result string
-		err = rows.Scan(&r.Target, &r.Executor, &r.Started, &r.Finished, &r.OperationID, &r.Status, &raw, &result)
+		err = rows.Scan(&r.Target, &r.Executor, &r.Started, &r.Finished, &r.OperationID, &r.Status, &raw, &result, &r.RequestedBy)
 		if err != nil {
 			return nil, err
 		}
@@ -329,6 +332,9 @@ func (s *Store) readInfraRuns(query string, args ...any) ([]InfraRun, error) {
 				return nil, err
 			}
 			r.ID, r.Name, r.Revision, r.Mode, r.Origin, r.Parameters = req.ID, req.Name, req.Revision, req.Mode, "cockpit", req.Parameters
+			if r.RequestedBy != "" {
+				r.Origin = "service"
+			}
 			if r.Status == StatusRunning || r.Status == StatusQueued {
 				r.Finished = ""
 			}
