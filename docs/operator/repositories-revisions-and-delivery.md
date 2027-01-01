@@ -447,6 +447,25 @@ The response is the same local readback the operator already sees:
 The view carries no secret values, operation payloads, provider output or
 commands beyond the same suggested next commands `wepwawet problems` prints.
 
+The same credential reads `GET /api/v1/views/operations`, the infrastructure
+operations described in [Operator cockpit](cockpit.md#ansible-and-terraform).
+It is `404` until the controller reports a catalog, and it cannot review,
+confirm or start anything:
+
+- `revision` and `catalog_at`, the commit of the catalog and when the
+  controller last reported it. The cockpit stops accepting work once that is
+  fifteen minutes old;
+- `operations`, which the cockpit lists, and `procedures`, which are done by
+  hand or in a shell. `hosts` names every machine of `target`, also of a group,
+  and is absent when the catalog describes the target in words. Each step has
+  its `mode`, its `inputs` and, when it cannot run from the cockpit, `blocked`
+  with a `reason` code;
+- `latest_runs`, the newest run per operation `name` or `playbook` and `mode`.
+  A direct playbook run carries only its `playbook`, which several operations
+  can share. A run without `hosts` named no exact machines. A missing entry
+  means that no run was recorded, not that none happened. A successful run does
+  not prove current health.
+
 
 ## Registry protection view
 

@@ -126,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/views/impact", s.impactView)
 	mux.HandleFunc("GET /api/v1/views/history", s.historyView)
 	mux.HandleFunc("GET /api/v1/views/fleet", s.fleetView)
+	mux.HandleFunc("GET /api/v1/views/operations", s.operationsView)
 	mux.HandleFunc("POST /api/v1/artifacts", s.reportArtifact)
 	mux.HandleFunc("POST /api/v1/registry/{family}/{version}/{variant}", s.publishGenericArtifact)
 	mux.HandleFunc("GET /api/v1/registry/{family}/{version}/{variant}", s.fetchGenericArtifact)

@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -189,6 +191,39 @@ func TestInfraCockpit(t *testing.T) {
 	w = browse(t, h, infraPath+"?tab=history&name=seszat-host", nil, 200, "change 2", "cockpit", "nosop")
 	if strings.Count(w.Body.String(), `class="operation-row infra-run"`) != 3 {
 		t.Fatal("receipt lost or duplicated")
+	}
+
+	// A procedure reaches readers but can never be reviewed. The view keeps the
+	// newest run of each mode and adds the machine chosen in the cockpit.
+	c.Operations[0].Hosts = []string{"hickory"}
+	c.Procedures = []infra.Operation{{Name: "restore-by-hand", Executor: "manual", Summary: "Follow the runbook", Risk: "high", Target: "one host", Status: "approved",
+		Steps: []infra.Step{{Mode: "apply"}}}}
+	raw, _ = json.Marshal(c)
+	post("catalog", "hickory-b", "jamie", string(raw), 400)
+	c.Procedures[0].Steps[0] = infra.Step{Mode: "apply", Blocked: "Done by hand", Reason: "manual"}
+	raw, _ = json.Marshal(c)
+	post("catalog", "hickory-b", "jamie", string(raw), 200)
+	if _, err := db.ReviewInfra(c.Revision, "restore-by-hand", "apply", nil); !errors.Is(err, store.ErrOperatorActionBlocked) {
+		t.Fatalf("procedure reviewed: %v", err)
+	}
+	older := strings.NewReplacer("6164ffaa", "7164ffaa", "2026-12-27T10", "2026-12-27T09", "succeeded", "failed").Replace(receipt)
+	post("events", "hickory", "jamie", older, 200)
+	view, err := db.OperationsView()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(view.Operations[0].Hosts, []string{"hickory"}) || len(view.Procedures) != 1 || view.Procedures[0].Steps[0].Reason != "manual" {
+		t.Fatalf("catalog lost its scope: %+v", view)
+	}
+	got := map[string]string{}
+	for _, run := range view.LatestRuns {
+		got[run.Name+run.Playbook+" "+run.Mode] = run.Origin + " " + run.Status + " " + strings.Join(run.Hosts, ",")
+	}
+	if want := map[string]string{
+		"seszat-host apply": "cockpit succeeded hickory", "seszat-host check": "nosop succeeded ",
+		"ansible/playbooks/platform/22-wepwawet-target.yml apply": "timer failed ",
+	}; !maps.Equal(got, want) {
+		t.Fatalf("latest runs %v, want %v", got, want)
 	}
 }
 
