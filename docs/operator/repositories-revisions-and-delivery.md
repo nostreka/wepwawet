@@ -455,9 +455,9 @@ Before it does, it reads `GET /api/v1/registry-protection` on the machine API.
 Only a system target that declares the `onedev-state` backup source may read
 it, with its own machine certificate. The view is one snapshot of:
 
-- `pins`, the images of every accepted deployment revision, and `promotions`,
-  those of promotions that are open, set to merge automatically, or merged but
-  not accepted yet;
+- `pins`, the images of every deployment's accepted revision, which a detached
+  deployment no longer has, and `promotions`, those of promotions that are
+  open, set to merge automatically, or merged but not accepted yet;
 - `compose_targets` with an active Compose unit and `retired_deployments`,
   whose units are all retired;
 - `containers`, the image reference of every container on each host, stopped

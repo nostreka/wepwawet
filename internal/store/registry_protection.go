@@ -17,8 +17,9 @@ const ForgeBackupSource = "onedev-state"
 // which hosts must be present is the retention job's own policy.
 type RegistryProtection struct {
 	ObservedAt string `json:"observed_at"`
-	// Pins are the images of every accepted deployment revision, and Promotions
-	// those of promotions that have not become an accepted revision yet.
+	// Pins are the images of every deployment's accepted revision, and Promotions
+	// those of promotions that have not become an accepted revision yet. A
+	// detached deployment has no accepted revision and keeps its pins as history.
 	Pins       []string `json:"pins"`
 	Promotions []string `json:"promotions"`
 	// ComposeTargets run at least one active Compose unit.
@@ -65,7 +66,9 @@ func (s *Store) RegistryProtection(forgeTarget string) (RegistryProtection, erro
 		query string
 		args  []any
 	}{
-		{&view.Pins, `SELECT DISTINCT package_path || '@' || digest FROM deployment_artifact_pins ORDER BY 1`, nil},
+		{&view.Pins, `SELECT DISTINCT pin.package_path || '@' || pin.digest
+			FROM deployment_artifact_pins pin JOIN deployments d ON d.id = pin.deployment_id
+			WHERE d.desired_revision_id IS NOT NULL ORDER BY 1`, nil},
 		{&view.Promotions, `SELECT DISTINCT package_path || '@' || digest FROM product_artifacts
 			WHERE promotion_state IN (?, ?, ?) ORDER BY 1`, []any{PromotionOpen, PromotionAutoMerge, PromotionMerged}},
 		{&view.ComposeTargets, `SELECT DISTINCT target FROM units
